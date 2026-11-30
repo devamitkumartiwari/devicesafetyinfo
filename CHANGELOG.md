@@ -24,17 +24,12 @@
 * App cloning: an empty or trailing-slash data directory is no longer a virtual container.
 * Keyboard and accessibility checks read the system-app flag from the platform service, so
   hidden OEM packages aren't reported as third-party.
-* `libshadowhook.so` / `libshadow.so` removed from the system hooking-library list.
+* `libshadowhook.so` / `libshadow.so` in system folders are low risk (`hooking.inline_hook_library`),
+  not high: ShadowHook is also used by legitimate SDKs.
 * StrongBox key generation falls back to the TEE on `ProviderException`.
 * iOS: call end is reported when an audio interruption ends.
 * IOC blocklist and pinning match host names with a trailing dot.
 * Android screenshot stream below 14 reports `permission_denied` without media permission.
-
-### Docs
-
-* README: debug and test builds, emulator coverage, clipboard and idle-timeout behavior.
-* Advanced guide: updated signal table; setups that look like an attack.
-* MIGRATION: 2.0 to 2.1.
 
 ## 2.0.0
 

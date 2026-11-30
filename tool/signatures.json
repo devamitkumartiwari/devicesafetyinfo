@@ -106,6 +106,7 @@
     "libsubstrate.so",
     "libsubstrate-dvm.so"
   ],
+  "lowRiskHookLibraries": ["libshadowhook.so", "libshadow.so"],
   "hookMapMarkers": [
     "liblspd",
     "lsposed",

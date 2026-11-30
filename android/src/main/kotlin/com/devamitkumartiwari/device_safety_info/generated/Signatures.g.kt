@@ -157,6 +157,14 @@ internal object Signatures {
         )
     }
 
+    /** 2 entries. */
+    val lowRiskHookLibraries: List<String> by lazy {
+        decode(
+            0x99,
+            "f52985fd5dbde745a61070a9063ac80d09dc3e9cd62492fe2e9fa145b2",
+        )
+    }
+
     /** 9 entries. */
     val hookMapMarkers: List<String> by lazy {
         decode(

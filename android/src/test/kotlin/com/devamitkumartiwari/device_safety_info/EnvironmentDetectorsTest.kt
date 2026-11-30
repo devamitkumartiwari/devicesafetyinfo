@@ -21,6 +21,13 @@ class CloneDetectorTest {
     }
 
     @Test
+    fun trailingSlashAndMissingDataDirAreClean() {
+        assertEquals(emptyList(), CloneDetector.classify("/data/user/0/$own/", own))
+        assertEquals(emptyList(), CloneDetector.classify("/data/data/$own//", own))
+        assertEquals(emptyList(), CloneDetector.classify("", own))
+    }
+
+    @Test
     fun secondaryUserIsLowRisk() {
         assertEquals(
             listOf(RiskSignal("clone.secondary_user", false)),

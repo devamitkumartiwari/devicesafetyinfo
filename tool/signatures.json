@@ -100,8 +100,6 @@
   "fridaFdMarkers": ["linjector", "frida"],
 
   "hookLibraries": [
-    "libshadowhook.so",
-    "libshadow.so",
     "libxposed.so",
     "libedxposed.so",
     "liblspd.so",
@@ -161,7 +159,7 @@
     "qemu.sf.fake_camera",
     "ro.boot.qemu.avd_name"
   ],
-  "emulatorHardware": ["goldfish", "ranchu", "vbox86", "nox", "ttvm"],
+  "emulatorHardware": ["goldfish", "ranchu", "vbox86", "nox", "ttvm", "cutf_cvm"],
   "emulatorNames": [
     "sdk_gphone",
     "google_sdk",
@@ -174,7 +172,10 @@
     "microvirt",
     "memu",
     "bluestacks",
-    "ttvm"
+    "ttvm",
+    "vsoc_",
+    "subsystem for android",
+    "waydroid"
   ],
   "emulatorWeakWords": ["unknown", "generic", "nox"],
 

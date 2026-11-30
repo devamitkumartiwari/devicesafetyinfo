@@ -28,6 +28,10 @@ struct RiskReport {
 }
 
 enum PluginSupport {
+    /// An iPhone/iPad app running on an Apple silicon Mac. macOS has `/bin/bash`, `ssh`, a
+    /// writable `fork()` and other things jailbreak checks look for, so those checks don't apply.
+    static var isiOSAppOnMac: Bool { ProcessInfo.processInfo.isiOSAppOnMac }
+
     static var keyWindow: UIWindow? {
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }

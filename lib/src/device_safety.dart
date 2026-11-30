@@ -3,6 +3,7 @@ import 'dart:io' show exit;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 
 import 'core/config/device_safety_config.dart';
 import 'core/platform/device_safety_platform.dart';
@@ -79,7 +80,28 @@ final class DeviceSafetyClient {
   late final CheckRunner _runner = CheckRunner(
     config: () => _config,
     threats: _bus,
+    onRun: _watchLifecycle,
   );
+
+  AppLifecycleListener? _lifecycle;
+
+  // Settings can change while the app is in the background (the user turns off USB debugging,
+  // removes a certificate...), so cached results are dropped when it comes back. Registered on
+  // the first check rather than in the constructor, because the client may be created before
+  // the Flutter binding exists; without a binding (pure Dart, background isolates) it's skipped.
+  void _watchLifecycle() {
+    if (_lifecycle != null) return;
+    try {
+      WidgetsBinding.instance;
+      _lifecycle = AppLifecycleListener(onResume: handleAppResumed);
+    } catch (_) {
+      // No binding yet; try again on the next check.
+    }
+  }
+
+  /// Drops cached results when the app returns to the foreground. Called automatically.
+  @visibleForTesting
+  void handleAppResumed() => _runner.invalidateAll();
 
   /// The active configuration.
   DeviceSafetyConfig get config => _config;
@@ -305,6 +327,8 @@ final class DeviceSafetyClient {
 
   /// Releases streams. Only needed for clients created for tests.
   Future<void> dispose() async {
+    _lifecycle?.dispose();
+    _lifecycle = null;
     await _stopThreats();
     await _threats?.close();
     await _bus.close();

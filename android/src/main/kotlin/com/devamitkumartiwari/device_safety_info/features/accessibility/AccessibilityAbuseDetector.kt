@@ -15,11 +15,15 @@ object AccessibilityAbuseDetector {
 
     fun enabledServices(context: Context): List<AccessibilityServiceMsg> {
         val canRead = mutableMapOf<String, Boolean>()
+        // The system flag comes from the service's own ApplicationInfo when the manager reports
+        // it, which works even for packages hidden by Android 11+ package visibility.
+        val system = mutableMapOf<String, Boolean>()
         val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
         am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)?.forEach { info ->
             val id = info.id ?: return@forEach
             canRead[id] = info.capabilities and
                 AccessibilityServiceInfo.CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT != 0
+            info.resolveInfo?.serviceInfo?.applicationInfo?.let { system[id] = SystemApps.isSystem(it) }
         }
 
         // The Settings list also contains services the manager doesn't report (e.g. ones that
@@ -37,7 +41,7 @@ object AccessibilityAbuseDetector {
             AccessibilityServiceMsg(
                 it,
                 canRead[it] ?: true,
-                SystemApps.isSystemApp(context, SystemApps.packageOf(it)),
+                system[it] ?: SystemApps.isSystemApp(context, SystemApps.packageOf(it)),
             )
         }
     }

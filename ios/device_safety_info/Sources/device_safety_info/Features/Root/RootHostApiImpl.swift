@@ -10,6 +10,9 @@ enum JailbreakSignals {
     /// skip it. The C jailbreak-file check (`root.native_jailbreak_files`) runs off the main
     /// thread as a second opinion.
     static func report() -> RiskReport {
+        // On a Mac every jailbreak check fires (macOS has /bin/bash, ssh, fork). Report the
+        // environment instead; Dart also ignores the C file checks when it sees this signal.
+        if PluginSupport.isiOSAppOnMac { return macReport }
         let result = IOSSecuritySuite.amIJailbrokenWithFailedChecks()
         return report(
             jailbroken: result.jailbroken,
@@ -26,6 +29,10 @@ enum JailbreakSignals {
         return RiskReport(
             signals: signals.isEmpty ? [RiskSignal(id: "root.jailbreak", highRisk: true)] : signals)
     }
+
+    /// Root on an iPhone app running on a Mac: unsupported, with a low-risk marker.
+    static let macReport = RiskReport(
+        signals: [RiskSignal(id: "root.ios_app_on_mac", highRisk: false)], supported: false)
 
     static func simulatorReport() -> RiskReport {
         RiskReport.of(IOSSecuritySuite.amIRunInEmulator(), "emulator.simulator", highRisk: true)

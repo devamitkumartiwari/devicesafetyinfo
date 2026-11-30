@@ -5,7 +5,8 @@ final class ClipboardHostApiImpl: ClipboardHostApi {
     private var autoClear: DispatchWorkItem?
 
     /// `sensitive` keeps the item off Universal Clipboard (other Apple devices). `clearAfterMs`
-    /// both sets the pasteboard expiration and schedules an explicit clear.
+    /// both sets the pasteboard expiration and schedules a clear. The scheduled clear only
+    /// removes this copy: if anything was copied since (`changeCount` moved), it does nothing.
     func copySecure(text: String, sensitive: Bool, clearAfterMs: Int64?) throws {
         autoClear?.cancel()
         autoClear = nil
@@ -15,14 +16,21 @@ final class ClipboardHostApiImpl: ClipboardHostApi {
         if let millis {
             options[.expirationDate] = Date().addingTimeInterval(TimeInterval(millis) / 1000)
         }
-        UIPasteboard.general.setItems([[UTType.plainText.identifier: text]], options: options)
+        let pasteboard = UIPasteboard.general
+        pasteboard.setItems([[UTType.plainText.identifier: text]], options: options)
         if let millis {
-            let work = DispatchWorkItem { [weak self] in try? self?.clear() }
+            let ownChange = pasteboard.changeCount
+            let work = DispatchWorkItem { [weak self] in
+                self?.autoClear = nil
+                guard pasteboard.changeCount == ownChange else { return }
+                pasteboard.items = []
+            }
             autoClear = work
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(millis)), execute: work)
         }
     }
 
+    /// Clears the pasteboard, whatever is on it.
     func clear() throws {
         autoClear?.cancel()
         autoClear = nil

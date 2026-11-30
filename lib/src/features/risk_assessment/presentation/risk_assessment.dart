@@ -10,6 +10,7 @@ final class RiskFlag {
     required this.type,
     required this.title,
     required this.description,
+    this.signals = const [],
   });
 
   /// The check that raised it.
@@ -20,6 +21,56 @@ final class RiskFlag {
 
   /// Why it matters.
   final String description;
+
+  /// The signals that raised it (empty for [RiskFlag.forType]). Log these to see exactly what
+  /// a user's device reported.
+  final List<RiskSignal> signals;
+
+  /// The flag for a detected [result], worded for the signal that actually fired: "USB
+  /// debugging is on" rather than "Developer options enabled", or "This is a debuggable
+  /// (test) build" when that's the only debugger signal. Other checks use [RiskFlag.forType].
+  factory RiskFlag.forResult(CheckResult result) {
+    final keys = {for (final s in result.signals) s.key};
+    const fixHidden =
+        ' If Developer options isn\'t shown in Settings, tap Build number 7 times '
+        '(Settings › About phone) to show it, turn this off, then turn Developer options off.';
+    final specific = switch (result.type) {
+      CheckType.developerMode
+          when keys.contains('developer_mode.adb_wifi_enabled') =>
+        (
+          'Wireless debugging is on',
+          'A computer on the same network can install, inspect and control apps. Turn off '
+              'Wireless debugging in Settings › Developer options.$fixHidden',
+        ),
+      CheckType.developerMode
+          when keys.contains('developer_mode.adb_enabled') =>
+        (
+          'USB debugging is on',
+          'A connected computer can install, inspect and control apps. Turn off USB debugging '
+              'in Settings › Developer options.$fixHidden',
+        ),
+      CheckType.developerMode when keys.contains('developer_mode.enabled') => (
+        'Developer options are on',
+        'Developer options make it easier to inspect and control apps. Turn them off with '
+            'the switch at the top of Settings › Developer options.',
+      ),
+      CheckType.debugger
+          when keys.length == 1 && keys.contains('debugger.debuggable_build') =>
+        (
+          'This is a debuggable (test) build',
+          'Debuggable builds can be inspected and changed while they run. Store builds '
+              'aren\'t debuggable.',
+        ),
+      _ => null,
+    };
+    final standard = RiskFlag.forType(result.type);
+    return RiskFlag(
+      type: result.type,
+      title: specific?.$1 ?? standard.title,
+      description: specific?.$2 ?? standard.description,
+      signals: result.signals,
+    );
+  }
 
   /// The standard flag for [type].
   factory RiskFlag.forType(CheckType type) {
@@ -41,8 +92,9 @@ final class RiskFlag {
         'A debugger can inspect or modify the app while it runs.',
       ),
       CheckType.developerMode => (
-        'Developer options enabled',
-        'Developer options make it easier to inspect and control apps.',
+        'Developer options or debugging enabled',
+        'Developer options and USB or Wireless debugging let a computer inspect and control '
+            'apps.',
       ),
       CheckType.screenLock => (
         'No screen lock configured',
@@ -145,7 +197,7 @@ final class RiskAssessment {
 
   /// Plain-language flags for the detected checks.
   List<RiskFlag> get flags => [
-    for (final r in detectedResults) RiskFlag.forType(r.type),
+    for (final r in detectedResults) RiskFlag.forResult(r),
   ];
 
   /// Checks that failed or timed out (their `detected` follows the fail mode).

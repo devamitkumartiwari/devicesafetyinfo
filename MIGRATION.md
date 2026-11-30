@@ -1,9 +1,28 @@
-# Migrating from 1.x to 2.0
+# Migrating
+
+## From 2.0 to 2.1
+
+No API changes. Behavior that can change what your app sees:
+
+- **Developer options, USB debugging and Wireless debugging are high risk.**
+  `DeviceSafety.posture.developerMode` is now detected under the default policy. Turn it off
+  while developing:
+  ```dart
+  DeviceSafetyConfig(policies: {if (!kReleaseMode) CheckType.developerMode: .off})
+  ```
+- **A `generic` build fingerprint alone is low risk** (`emulator.generic_build:fingerprint`).
+  It's high (`emulator.generic_fingerprint`) only next to other emulator evidence.
+- **iPhone apps on a Mac** report `root` and `hooking` as `unsupported` instead of jailbroken.
+- **Cached results are dropped when the app returns to the foreground.**
+- **`RiskAssessment.flags` name the signal that fired** ("USB debugging is on").
+  `RiskFlag.forType` is unchanged.
+
+## From 1.x to 2.0
 
 2.0 is a breaking release. Everything is reached through `DeviceSafety`, detection returns a
 `CheckResult` instead of a `bool`, and you choose policies instead of the plugin deciding.
 
-## 1. Toolchain
+### 1. Toolchain
 
 | 1.x | 2.0 |
 |---|---|
@@ -13,7 +32,7 @@
 | Plugin declared `READ_PHONE_STATE` | **Not declared any more.** Add it to your manifest (and request it) if you rely on SIM call detection. |
 | `ffiPlugin` + CMake | Dart build hook. Nothing to do. |
 
-## 2. Initialization (new, optional)
+### 2. Initialization (new, optional)
 
 ```dart
 await DeviceSafety.initialize(DeviceSafetyConfig(
@@ -22,7 +41,7 @@ await DeviceSafety.initialize(DeviceSafetyConfig(
 ));
 ```
 
-## 3. Booleans become results
+### 3. Booleans become results
 
 Every 1.x `Future<bool>` detection getter has a 2.0 `DetectionApi`:
 
@@ -41,9 +60,9 @@ Note that 1.x's "positive" checks (`isRealDevice`, `isScreenLock`, `isInstalledF
 become risk checks in 2.0, so their meaning **flips**: `isDetected()` is `true` for the risky
 state (an emulator, no screen lock, not from a store).
 
-## 4. Member-by-member
+### 4. Member-by-member
 
-### `DeviceSafetyInfo` (removed)
+#### `DeviceSafetyInfo` (removed)
 
 | 1.x | 2.0 |
 |---|---|
@@ -59,7 +78,7 @@ state (an emulator, no screen lock, not from a store).
 | `isDebuggerAttached` | `DeviceSafety.debugger.isDetected()` |
 | `checkFridaByMaps()` | removed; part of `DeviceSafety.hooking` (signal `hooking.frida_maps`) |
 | `checkRootFilesNative()` | removed; part of `DeviceSafety.root` (signal `root.native_files`) |
-| `isDeveloperMode` | `DeviceSafety.posture.developerMode.isDetected()` (low risk: needs `strict` or an override to count) |
+| `isDeveloperMode` | `DeviceSafety.posture.developerMode.isDetected()` (high risk since 2.1.0: counts under the default policy; turn it off in debug builds with `policies: {if (!kReleaseMode) CheckType.developerMode: .off}`) |
 | `isScreenLock` | `!(await DeviceSafety.posture.screenLock.isDetected())` |
 | `isInstalledFromStore` | `(await DeviceSafety.posture.storeInstall.check()).signals.isEmpty` |
 | `isExternalStorage` | `DeviceSafety.posture.externalStorage.check()` |
@@ -92,7 +111,7 @@ state (an emulator, no screen lock, not from a store).
 | `isCallScreeningRoleHeldByThisApp` | `DeviceSafety.callScreening.isRoleHeld()` |
 | `openCallScreeningRoleSettings()` | `DeviceSafety.callScreening.requestRole()` |
 
-### Other 1.x classes
+#### Other 1.x classes
 
 | 1.x | 2.0 |
 |---|---|
@@ -116,7 +135,7 @@ state (an emulator, no screen lock, not from a store).
 | `SecureScreen`, `IdleTimeoutGuard`, `ScreenshotOverlayMode`, `CallActivityEvent`, `CallActivitySource` | unchanged names |
 | `PlayProtectStatus` | removed; read `DeviceSafety.posture.playProtect.check()` signals |
 
-### Imports
+#### Imports
 
 Every top-level library except the barrel was removed:
 
@@ -128,7 +147,7 @@ import 'package:device_safety_info/risk_summary.dart';
 import 'package:device_safety_info/device_safety_info.dart';
 ```
 
-## 5. Errors
+### 5. Errors
 
 1.x silently returned `false` when a check failed. 2.0 makes failures visible:
 
@@ -139,7 +158,7 @@ import 'package:device_safety_info/device_safety_info.dart';
   pinning APIs throw `AttestationException`, `BiometricException` and `PinningException`.
   `DeviceSafetyException` is sealed, so a `switch` over it must cover all of them.
 
-## 6. Tests
+### 6. Tests
 
 Replace mocked `MethodChannel` handlers with fakes from `package:device_safety_info/testing.dart`
 and `DeviceSafety.forTesting(...)`; see the README's "Testing your app".

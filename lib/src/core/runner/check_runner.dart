@@ -23,16 +23,19 @@ typedef BatchReportLoader = Future<Map<CheckType, CheckReport>> Function(
 /// Detection APIs never throw because this class turns every failure into a [CheckResult].
 final class CheckRunner {
   /// Creates a runner. [config] is read on every run, so replacing the configuration takes
-  /// effect immediately (call [reset] to drop results computed under the old one).
+  /// effect immediately (call [reset] to drop results computed under the old one). [onRun] is
+  /// called at the start of every run.
   CheckRunner({
     required DeviceSafetyConfig Function() config,
     required this._threats,
     this._evaluator = const PolicyEvaluator(),
     DateTime Function()? clock,
+    this._onRun,
   }) : _config = config,
        _cache = TtlCache(ttl: () => config().cacheTtl, clock: clock);
 
   final DeviceSafetyConfig Function() _config;
+  final void Function()? _onRun;
   final ThreatBus _threats;
   final PolicyEvaluator _evaluator;
   final TtlCache<CheckType, CheckResult> _cache;
@@ -56,6 +59,7 @@ final class CheckRunner {
     ReportLoader load, {
     bool refresh = false,
   }) {
+    _onRun?.call();
     final config = _config();
     if (config.policyFor(type) == RiskPolicy.off) {
       return Future.value(CheckResult.skipped(type));
@@ -75,6 +79,7 @@ final class CheckRunner {
     BatchReportLoader load, {
     bool refresh = false,
   }) async {
+    _onRun?.call();
     final config = _config();
     final results = <CheckType, CheckResult>{};
     final needed = <CheckType>{};
@@ -129,6 +134,11 @@ final class CheckRunner {
 
   /// Drops the cached result for [type] (e.g. after a VPN state change).
   void invalidate(CheckType type) => _cache.invalidate(type);
+
+  /// Drops every cached result but keeps the threat bus's memory, so detections that are
+  /// still present aren't reported again (e.g. when the app returns to the foreground, where
+  /// the user may have changed a setting).
+  void invalidateAll() => _cache.clear();
 
   /// Drops every cached result and the threat bus's memory of past detections.
   void reset() {

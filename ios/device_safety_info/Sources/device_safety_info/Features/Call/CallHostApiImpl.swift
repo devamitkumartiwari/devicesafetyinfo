@@ -36,9 +36,14 @@ final class CallActivityMonitor: CallActivityStreamHandler {
                 forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
             ) { [weak self] note in
                 guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                    AVAudioSession.InterruptionType(rawValue: raw) == .began
+                    let type = AVAudioSession.InterruptionType(rawValue: raw)
                 else { return }
-                self?.emit(active: true, source: .audioInterrupted)
+                switch type {
+                case .began: self?.emit(active: true, source: .audioInterrupted)
+                // The interruption is over: report the end unless CallKit still sees a call.
+                case .ended: self?.evaluate()
+                @unknown default: break
+                }
             },
             center.addObserver(
                 forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main

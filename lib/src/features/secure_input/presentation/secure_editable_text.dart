@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../idle_timeout/presentation/idle_timeout_guard.dart';
 import '../domain/secure_input_config.dart';
 import 'secure_field_guard.dart';
 
@@ -91,7 +92,11 @@ class _SecureEditableTextState extends State<SecureEditableText> {
         smartQuotesType: c.smartQuotesType,
         autofillHints: c.autofillHints,
         contextMenuBuilder: null,
-        onChanged: widget.onChanged,
+        onChanged: (value) {
+          // On-screen keyboard input produces no pointer events in Flutter.
+          IdleTimeoutGuard.reset(context);
+          widget.onChanged?.call(value);
+        },
         onSubmitted: widget.onSubmitted,
       ),
     );

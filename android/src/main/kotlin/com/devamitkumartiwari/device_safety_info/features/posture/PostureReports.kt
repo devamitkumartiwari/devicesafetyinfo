@@ -1,6 +1,7 @@
 package com.devamitkumartiwari.device_safety_info.features.posture
 
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
 import com.devamitkumartiwari.device_safety_info.core.RiskReport
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
@@ -9,18 +10,38 @@ import com.devamitkumartiwari.device_safety_info.core.RiskSignal
  *  PackageManager, so callers run them on the BackgroundRunner. */
 object PostureReports {
 
-    fun developerMode(context: Context): RiskReport {
-        val signals = mutableListOf<RiskSignal>()
-        if (DevelopmentModeCheck.isDevMode(context)) {
-            signals += RiskSignal("developer_mode.enabled", highRisk = false)
-        }
-        val adb = try {
-            Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) != 0
-        } catch (_: Exception) {
-            false
-        }
-        if (adb) signals += RiskSignal("developer_mode.adb_enabled", highRisk = false)
-        return RiskReport(signals)
+    /**
+     * Developer options, USB debugging and Wireless debugging (Android 11+). All high risk: with
+     * ADB on, a connected computer can install, inspect and drive apps. ADB is reported even
+     * when Developer options is switched off, because some OEM builds leave it running.
+     */
+    fun developerMode(context: Context): RiskReport =
+        RiskReport(
+            developerModeSignals(
+                devOptions = DevelopmentModeCheck.isDevMode(context),
+                usbDebugging = globalFlag(context, Settings.Global.ADB_ENABLED),
+                wirelessDebugging = Build.VERSION.SDK_INT >= 30 && globalFlag(context, ADB_WIFI_ENABLED),
+            ),
+        )
+
+    /** The developer-mode signals for the given setting values. Pure, for tests. */
+    fun developerModeSignals(
+        devOptions: Boolean,
+        usbDebugging: Boolean,
+        wirelessDebugging: Boolean,
+    ): List<RiskSignal> = buildList {
+        if (devOptions) add(RiskSignal("developer_mode.enabled", highRisk = true))
+        if (usbDebugging) add(RiskSignal("developer_mode.adb_enabled", highRisk = true))
+        if (wirelessDebugging) add(RiskSignal("developer_mode.adb_wifi_enabled", highRisk = true))
+    }
+
+    // Settings.Global.ADB_WIFI_ENABLED is hidden; the key has been stable since Android 11.
+    private const val ADB_WIFI_ENABLED = "adb_wifi_enabled"
+
+    private fun globalFlag(context: Context, key: String): Boolean = try {
+        Settings.Global.getInt(context.contentResolver, key, 0) != 0
+    } catch (_: Exception) {
+        false
     }
 
     fun screenLock(context: Context): RiskReport =

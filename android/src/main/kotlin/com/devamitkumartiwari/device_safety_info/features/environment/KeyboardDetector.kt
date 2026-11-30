@@ -2,6 +2,7 @@ package com.devamitkumartiwari.device_safety_info.features.environment
 
 import android.content.Context
 import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
 import com.devamitkumartiwari.device_safety_info.core.RiskReport
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 import com.devamitkumartiwari.device_safety_info.core.SystemApps
@@ -32,8 +33,17 @@ object KeyboardDetector {
         } catch (_: Exception) {
             emptyList()
         }
+        // The enabled input methods carry their own ApplicationInfo, so the system flag is
+        // known even when Android 11+ package visibility hides the keyboard's package.
+        val systemKeyboards = try {
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                ?.enabledInputMethodList.orEmpty()
+                .associate { it.packageName to SystemApps.isSystem(it.serviceInfo.applicationInfo) }
+        } catch (_: Exception) {
+            emptyMap()
+        }
         return RiskReport(
-            signals(id, services) { SystemApps.isSystemApp(context, it) },
+            signals(id, services) { pkg -> systemKeyboards[pkg] ?: SystemApps.isSystemApp(context, pkg) },
         )
     }
 

@@ -7,12 +7,15 @@ import '../domain/posture_repository.dart';
 ///
 /// | Check | High | Low (strict only) |
 /// |---|---|---|
-/// | [developerMode] | | developer options on, USB debugging on |
+/// | [developerMode] | developer options, USB debugging or Wireless debugging on | |
 /// | [screenLock] | no secure lock | |
 /// | [storeInstall] | | not installed from Play / App Store / TestFlight |
 /// | [externalStorage] | | installed on external storage |
 /// | [unknownSources] | | may install other apps |
 /// | [playProtect] | disabled | state unknown |
+///
+/// Developer options are normally on while you develop and test, so turn the check off outside
+/// release builds: `policies: {if (!kReleaseMode) CheckType.developerMode: RiskPolicy.off}`.
 ///
 /// Checks that don't exist on a platform (all but screen lock and store install on iOS) report
 /// `CheckStatus.unsupported`.

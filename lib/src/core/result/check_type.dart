@@ -13,7 +13,7 @@ enum CheckType {
   /// A debugger attached to the app process.
   debugger,
 
-  /// Developer options or USB debugging enabled (Android).
+  /// Developer options, USB debugging or Wireless debugging enabled (Android).
   developerMode,
 
   /// No secure screen lock (PIN, pattern, password or biometric) configured.

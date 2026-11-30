@@ -3,6 +3,7 @@ package com.devamitkumartiwari.device_safety_info
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 import com.devamitkumartiwari.device_safety_info.features.emulator.RealDeviceCheck
 import com.devamitkumartiwari.device_safety_info.features.hooking.MemoryMapsScanner
+import com.devamitkumartiwari.device_safety_info.features.posture.PostureReports
 import com.devamitkumartiwari.device_safety_info.features.root.RootFilesChecker
 import com.devamitkumartiwari.device_safety_info.features.root.RootedDeviceCheck
 import com.devamitkumartiwari.device_safety_info.features.root.SystemPropsChecker
@@ -127,6 +128,93 @@ class RealDeviceCheckTest {
     fun weakWordsInOneFieldAreLowRiskOnly() {
         val r = RealDeviceCheck.evaluate("mt6765", pixel + ("manufacturer" to "unknown")) { null }
         assertEquals(listOf(RiskSignal("emulator.generic_build:manufacturer", false)), r.signals)
+    }
+
+    @Test
+    fun genericFingerprintAloneIsLowRisk() {
+        // Some budget AOSP phones and GSI ROMs report a generic fingerprint.
+        val r = RealDeviceCheck.evaluate(
+            "mt6765",
+            pixel + ("fingerprint" to "generic/gsi_arm64/generic_arm64:14/UP1A/1:user/release-keys"),
+        ) { null }
+        assertEquals(listOf(RiskSignal("emulator.generic_build:fingerprint", false)), r.signals)
+    }
+
+    @Test
+    fun genericFingerprintWithEmulatorEvidenceIsHigh() {
+        val r = RealDeviceCheck.evaluate(
+            "ranchu",
+            pixel + ("fingerprint" to "generic/sdk_x86/generic_x86:10/QSR1/1:userdebug/test-keys"),
+        ) { null }
+        assertTrue(RiskSignal("emulator.generic_fingerprint", true) in r.signals)
+        assertTrue(r.signals.none { it.id == "emulator.generic_build:fingerprint" })
+    }
+
+    @Test
+    fun newerEmulatorsAreHighRisk() {
+        val cuttlefish = RealDeviceCheck.evaluate(
+            "cutf_cvm",
+            pixel + ("device" to "vsoc_x86_64") + ("product" to "aosp_cf_x86_64_phone"),
+        ) { null }
+        assertTrue("emulator.hardware:cutf_cvm" in cuttlefish.signals.map { it.id })
+        assertTrue("emulator.build_name:device" in cuttlefish.signals.map { it.id })
+
+        val wsa = RealDeviceCheck.evaluate(
+            "windows_x86_64",
+            pixel + ("model" to "Subsystem for Android(TM)") + ("manufacturer" to "Microsoft Corporation"),
+        ) { null }
+        assertTrue("emulator.build_name:model" in wsa.signals.map { it.id })
+
+        val waydroid = RealDeviceCheck.evaluate(
+            "waydroid",
+            pixel + ("brand" to "waydroid") + ("product" to "lineage_waydroid_x86_64"),
+        ) { null }
+        assertTrue(waydroid.isHighRisk)
+    }
+
+    @Test
+    fun realPhonesAreNotEmulators() {
+        val phones = listOf(
+            "exynos2400" to mapOf(
+                "fingerprint" to "samsung/e3qxxx/e3q:14/UP1A/S928BXXU1AXB1:user/release-keys",
+                "model" to "SM-S928B", "manufacturer" to "samsung", "brand" to "samsung",
+                "device" to "e3q", "product" to "e3qxxx",
+            ),
+            "qcom" to mapOf(
+                "fingerprint" to "Xiaomi/shennong/shennong:14/UKQ1/V816.0.6.0:user/release-keys",
+                "model" to "23127PN0CG", "manufacturer" to "Xiaomi", "brand" to "Xiaomi",
+                "device" to "shennong", "product" to "shennong_global",
+            ),
+            "mt6789" to mapOf(
+                "fingerprint" to "TECNO/CK7n-OP/TECNO-CK7n:13/TP1A/231108V1:user/release-keys",
+                "model" to "TECNO CK7n", "manufacturer" to "TECNO", "brand" to "TECNO",
+                "device" to "TECNO-CK7n", "product" to "CK7n-OP",
+            ),
+        )
+        for ((hardware, fields) in phones) {
+            val r = RealDeviceCheck.evaluate(hardware, fields, supportedAbis = listOf("arm64-v8a")) { null }
+            assertEquals(emptyList(), r.signals, "$hardware: ${r.signals}")
+        }
+        // A Chromebook is x86 only: low risk, never high.
+        val chromebook = RealDeviceCheck.evaluate("cheets", pixel, supportedAbis = listOf("x86_64", "x86")) { null }
+        assertTrue(!chromebook.isHighRisk)
+    }
+}
+
+class DeveloperModeSignalsTest {
+
+    @Test
+    fun everyCombinationReportsEachEnabledSettingAsHighRisk() {
+        for (dev in listOf(false, true)) for (usb in listOf(false, true)) for (wifi in listOf(false, true)) {
+            val ids = PostureReports.developerModeSignals(dev, usb, wifi)
+            val expected = listOfNotNull(
+                "developer_mode.enabled".takeIf { dev },
+                "developer_mode.adb_enabled".takeIf { usb },
+                "developer_mode.adb_wifi_enabled".takeIf { wifi },
+            )
+            assertEquals(expected, ids.map { it.id }, "dev=$dev usb=$usb wifi=$wifi")
+            assertTrue(ids.all { it.highRisk })
+        }
     }
 }
 

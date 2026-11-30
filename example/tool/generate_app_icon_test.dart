@@ -178,11 +178,10 @@ void _paint(Canvas canvas, double size, _Kind kind) {
 
   if (kind == _Kind.square || kind == _Kind.rounded) {
     final bg = Paint()
-      ..shader = ui.Gradient.linear(
-        l.full.topLeft,
-        l.full.bottomRight,
-        const [_bgLight, _bgDark],
-      );
+      ..shader = ui.Gradient.linear(l.full.topLeft, l.full.bottomRight, const [
+        _bgLight,
+        _bgDark,
+      ]);
     if (kind == _Kind.rounded) {
       canvas.drawRRect(l.roundedBackground, bg);
     } else {
@@ -250,10 +249,14 @@ Future<void> _writePng(String path, int size, _Kind kind) async {
   final image = await recorder.endRecording().toImage(size, size);
   // iOS icons must be opaque, and App Store Connect rejects a 1024 px icon that has an alpha
   // channel at all. Flutter's PNG encoder always writes RGBA, so encode RGB ourselves.
-  final rgba = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+  final rgba = await image.toByteData(
+    format: ui.ImageByteFormat.rawStraightRgba,
+  );
   File(path)
     ..createSync(recursive: true)
-    ..writeAsBytesSync(_encodeOpaquePng(rgba!.buffer.asUint8List(), size, size));
+    ..writeAsBytesSync(
+      _encodeOpaquePng(rgba!.buffer.asUint8List(), size, size),
+    );
 }
 
 /// Encodes fully opaque RGBA pixels as an 8-bit RGB PNG (color type 2, no alpha channel),
@@ -284,7 +287,9 @@ Uint8List _encodeOpaquePng(Uint8List rgba, int width, int height) {
       final out = Uint8List(stride);
       var cost = 0;
       for (var i = 0; i < stride; i++) {
-        final a = i >= 3 ? cur[i - 3] : 0, b = up[i], c = i >= 3 ? up[i - 3] : 0;
+        final a = i >= 3 ? cur[i - 3] : 0,
+            b = up[i],
+            c = i >= 3 ? up[i - 3] : 0;
         final predictor = switch (type) {
           0 => 0,
           1 => a,
@@ -488,7 +493,9 @@ String _checkOutlineD(_Layout l) {
   }
   pts.add(s - n1 * r);
   // Round cap at the start: half a turn through the reverse direction.
-  final startSweep = shortSweep(angle(-n1), angle(-d1)) > 0 ? math.pi : -math.pi;
+  final startSweep = shortSweep(angle(-n1), angle(-d1)) > 0
+      ? math.pi
+      : -math.pi;
   arc(s, angle(-n1), startSweep);
 
   return 'M${pts.map(_pt).join(' L')} Z';
@@ -523,9 +530,7 @@ List<_Shape> _vectorShapes(double size, _Kind kind) {
     for (final grow in [1.0, 0.75, 0.5, 0.3, 0.12])
       _Shape(
         _rrectD(
-          l.body
-              .shift(Offset(0, l.shadowOffset))
-              .inflate(l.shadowBlur * grow),
+          l.body.shift(Offset(0, l.shadowOffset)).inflate(l.shadowBlur * grow),
         ),
         fill: _Solid(Colors.black.withValues(alpha: 0.055)),
       ),

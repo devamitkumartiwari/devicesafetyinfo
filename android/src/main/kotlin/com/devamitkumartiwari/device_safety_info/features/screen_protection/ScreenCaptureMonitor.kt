@@ -15,15 +15,18 @@ import com.devamitkumartiwari.device_safety_info.generated.ScreenCaptureChangedS
 class ScreenCaptureMonitor(private val host: PluginHost) :
     ScreenCaptureChangedStreamHandler(), Disposable {
 
-    private val displayManager: DisplayManager? by lazy {
-        host.context?.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
-    }
+    // Read on each use: a lazy value would stay null if first read before the engine attached.
+    private val displayManager: DisplayManager?
+        get() = host.context?.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+
+    // The manager the listener was registered on, so it's unregistered from the same one.
+    private var registeredOn: DisplayManager? = null
     private var displayListener: DisplayManager.DisplayListener? = null
     private var sink: PigeonEventSink<Boolean>? = null
     private val stateListeners = mutableListOf<(Boolean) -> Unit>()
 
     fun isCurrentlyCaptured(): Boolean =
-        host.context?.let { ScreenCaptureDetector(it).isScreenBeingCaptured() } ?: false
+        host.context?.let { ScreenCaptureDetector.isScreenBeingCaptured(it, host.activity) } ?: false
 
     fun addStateListener(listener: (Boolean) -> Unit) {
         stateListeners.add(listener)
@@ -38,7 +41,9 @@ class ScreenCaptureMonitor(private val host: PluginHost) :
     override fun onListen(p0: Any?, sink: PigeonEventSink<Boolean>) {
         this.sink = sink
         ensureRegistered()
-        sink.success(isCurrentlyCaptured())
+        val captured = isCurrentlyCaptured()
+        lastCaptured = captured
+        sink.success(captured)
     }
 
     override fun onCancel(p0: Any?) {
@@ -51,20 +56,31 @@ class ScreenCaptureMonitor(private val host: PluginHost) :
         val listener = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) = update()
             override fun onDisplayRemoved(displayId: Int) = update()
-            override fun onDisplayChanged(displayId: Int) {}
+            // A display switching on or off (e.g. a foldable's cover screen) changes the result.
+            override fun onDisplayChanged(displayId: Int) = update()
         }
-        displayManager?.registerDisplayListener(listener, null)
+        val dm = displayManager ?: return
+        dm.registerDisplayListener(listener, null)
+        registeredOn = dm
         displayListener = listener
     }
 
     private fun unregisterIfUnused() {
         if (sink != null || stateListeners.isNotEmpty()) return
-        displayListener?.let { displayManager?.unregisterDisplayListener(it) }
+        displayListener?.let { registeredOn?.unregisterDisplayListener(it) }
         displayListener = null
+        registeredOn = null
+        lastCaptured = null
     }
+
+    // Last state reported, so frequent onDisplayChanged calls (rotation, refresh rate) only
+    // produce an event when the captured state actually changes.
+    private var lastCaptured: Boolean? = null
 
     private fun update() {
         val captured = isCurrentlyCaptured()
+        if (captured == lastCaptured) return
+        lastCaptured = captured
         sink?.success(captured)
         stateListeners.toList().forEach { it(captured) }
     }

@@ -75,6 +75,9 @@ class DeviceSafetyInfoPlugin : FlutterPlugin, ActivityAware, PluginHost {
     private var disposables: List<Disposable> = emptyList()
     private var overlayMonitor: OverlayAttackMonitor? = null
     private var recordingMonitor: ScreenRecordingMonitor? = null
+    private var screenshotMonitor: ScreenshotMonitor? = null
+    private var screenProtection: ScreenProtectionHostApiImpl? = null
+    private var overlayAttackApi: OverlayAttackHostApiImpl? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
@@ -84,8 +87,8 @@ class DeviceSafetyInfoPlugin : FlutterPlugin, ActivityAware, PluginHost {
 
         val capture = ScreenCaptureMonitor(this)
         val recording = ScreenRecordingMonitor(this).also { recordingMonitor = it }
-        val screenshots = ScreenshotMonitor(this)
-        val screen = ScreenProtectionHostApiImpl(this, capture, recording)
+        val screenshots = ScreenshotMonitor(this).also { screenshotMonitor = it }
+        val screen = ScreenProtectionHostApiImpl(this, capture, recording).also { screenProtection = it }
         val appSwitcher = AppSwitcherHostApiImpl(this)
         val clipboard = ClipboardHostApiImpl(this)
         val clipboardChanges = ClipboardChangeMonitor(clipboard)
@@ -106,7 +109,7 @@ class DeviceSafetyInfoPlugin : FlutterPlugin, ActivityAware, PluginHost {
         ScreenProtectionHostApi.setUp(m, screen)
         AppSwitcherHostApi.setUp(m, appSwitcher)
         ClipboardHostApi.setUp(m, clipboard)
-        OverlayAttackHostApi.setUp(m, OverlayAttackHostApiImpl(this))
+        OverlayAttackHostApi.setUp(m, OverlayAttackHostApiImpl(this).also { overlayAttackApi = it })
         CallHostApi.setUp(m, CallHostApiImpl(this))
         AppInfoHostApi.setUp(m, AppInfoHostApiImpl(this, runner))
         IntegrityHostApi.setUp(m, integrity)
@@ -148,6 +151,11 @@ class DeviceSafetyInfoPlugin : FlutterPlugin, ActivityAware, PluginHost {
         }
         bg?.shutdown()
         bg = null
+        overlayMonitor = null
+        recordingMonitor = null
+        screenshotMonitor = null
+        screenProtection = null
+        overlayAttackApi = null
         messenger = null
         context = null
     }
@@ -160,13 +168,20 @@ class DeviceSafetyInfoPlugin : FlutterPlugin, ActivityAware, PluginHost {
 
     override fun onDetachedFromActivity() = detach()
 
+    // Everything tied to an Activity or its Window is re-applied here, so protections survive
+    // activity recreation and apply to an activity that attaches after Dart asked for them.
     private fun attach(binding: ActivityPluginBinding) {
         activity = binding.activity
+        screenProtection?.onActivityAttached()
+        overlayAttackApi?.onActivityAttached()
+        screenshotMonitor?.onActivityAttached()
         overlayMonitor?.onActivityAttached()
         recordingMonitor?.onActivityAttached()
     }
 
     private fun detach() {
+        screenProtection?.onActivityDetached()
+        screenshotMonitor?.onActivityDetached()
         overlayMonitor?.onActivityDetached()
         recordingMonitor?.onActivityDetached()
         activity = null

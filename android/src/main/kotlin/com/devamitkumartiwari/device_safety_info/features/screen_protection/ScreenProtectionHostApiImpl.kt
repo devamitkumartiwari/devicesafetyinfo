@@ -1,14 +1,12 @@
 package com.devamitkumartiwari.device_safety_info.features.screen_protection
 
+import android.app.Activity
 import android.content.Context
-import android.hardware.display.DisplayManager
-import android.view.Display
 import android.view.WindowManager
 import com.devamitkumartiwari.device_safety_info.core.Disposable
 import com.devamitkumartiwari.device_safety_info.core.PluginHost
 import com.devamitkumartiwari.device_safety_info.core.RiskReport
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
-import com.devamitkumartiwari.device_safety_info.core.requireActivity
 import com.devamitkumartiwari.device_safety_info.generated.CheckReportMsg
 import com.devamitkumartiwari.device_safety_info.generated.OverlayConfigMsg
 import com.devamitkumartiwari.device_safety_info.generated.OverlayModeMsg
@@ -25,14 +23,28 @@ class ScreenProtectionHostApiImpl(
     private val captureListener: (Boolean) -> Unit = { updateOverlay() }
     private val recordingListener: (Boolean) -> Unit = { updateOverlay() }
 
+    // The requested state, kept so it survives activity recreation and applies to an activity
+    // that attaches after the request (add-to-app, pre-warmed engines).
+    private var screenshotsBlocked = false
+
     override fun blockScreenshots(block: Boolean) {
-        ScreenShotManager.setScreenshotBlock(host.requireActivity(), block)
+        screenshotsBlocked = block
+        host.activity?.let { ScreenShotManager.setScreenshotBlock(it, block) }
     }
 
     override fun isScreenshotBlocked(): Boolean {
-        val act = host.activity ?: return false
+        val act = host.activity ?: return screenshotsBlocked
         return act.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
     }
+
+    /** Re-applies the screenshot block and the capture overlay to a newly attached activity. */
+    fun onActivityAttached() {
+        host.activity?.let { if (screenshotsBlocked) ScreenShotManager.setScreenshotBlock(it, true) }
+        if (overlayListening) updateOverlay()
+    }
+
+    /** Removes the overlay view from the activity that is going away. */
+    fun onActivityDetached() = overlayManager.setActive(false)
 
     override fun setOverlayMode(config: OverlayConfigMsg) {
         val mode = when (config.mode) {
@@ -65,7 +77,7 @@ class ScreenProtectionHostApiImpl(
         }
     }
 
-    override fun screenCaptureCheck(): CheckReportMsg = captureReport(host.context, recording).toMsg()
+    override fun screenCaptureCheck(): CheckReportMsg = captureReport(host.context, recording, host.activity).toMsg()
 
     override fun isRecordingDetectionSupported(): Boolean = ScreenRecordingMonitor.isApiSupported
 
@@ -77,19 +89,23 @@ class ScreenProtectionHostApiImpl(
 
     companion object {
         /**
-         * High: a secondary display without FLAG_PRESENTATION (the virtual display used for
-         * screen recording and mirroring) or an active recording (Android 15+).
-         * Low: a presentation display such as HDMI or a Cast receiver, usually legitimate.
+         * High: a mirroring or recording display (see [ScreenCaptureDetector]) or an active
+         * recording (Android 15+). Low: a presentation display such as HDMI or a Cast
+         * receiver, usually legitimate.
          */
-        fun captureReport(context: Context?, recording: ScreenRecordingMonitor?): RiskReport {
+        fun captureReport(
+            context: Context?,
+            recording: ScreenRecordingMonitor?,
+            activity: Activity? = null,
+        ): RiskReport {
             context ?: return RiskReport.UNSUPPORTED
             val signals = mutableListOf<RiskSignal>()
-            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
-            val secondary = dm?.displays.orEmpty().filter { it.displayId != Display.DEFAULT_DISPLAY }
-            if (secondary.any { it.flags and Display.FLAG_PRESENTATION == 0 }) {
+            val displays = ScreenCaptureDetector.displays(context)
+            val own = ScreenCaptureDetector.ownDisplayId(activity)
+            if (ScreenCaptureDetector.isMirroring(displays, own)) {
                 signals += RiskSignal("screen_capture.mirroring", highRisk = true)
             }
-            if (secondary.any { it.flags and Display.FLAG_PRESENTATION != 0 }) {
+            if (ScreenCaptureDetector.hasExternalDisplay(displays, own)) {
                 signals += RiskSignal("screen_capture.external_display", highRisk = false)
             }
             if (recording?.isCurrentlyRecording() == true) {

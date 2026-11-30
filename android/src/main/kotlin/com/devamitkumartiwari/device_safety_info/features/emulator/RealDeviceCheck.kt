@@ -16,12 +16,13 @@ import java.io.File
  *
  * Signals are tiered like root detection:
  *  - **High-risk**: evidence that only emulators produce. Emulator hardware (`goldfish`,
- *    `ranchu`, `vbox86`, `nox`, `ttvm`), `ro.kernel.qemu=1` / `ro.boot.qemu=1` and other
- *    QEMU-only properties, QEMU pipes and vendor emulator files (Genymotion, BlueStacks, Nox,
- *    MEmu, LDPlayer, ttVM), emulator product or model names, or the classic `generic` brand
- *    **and** `generic` device pair.
+ *    `ranchu`, `vbox86`, `nox`, `ttvm`, Cuttlefish `cutf_cvm`), `ro.kernel.qemu=1` /
+ *    `ro.boot.qemu=1` and other QEMU-only properties, QEMU pipes and vendor emulator files
+ *    (Genymotion, BlueStacks, Nox, MEmu, LDPlayer, ttVM), emulator product or model names
+ *    (including Cuttlefish, Windows Subsystem for Android and Waydroid), the classic `generic`
+ *    brand **and** `generic` device pair, or a `generic` fingerprint next to any of these.
  *  - **Low-risk**: hints that also fit some real devices. `unknown`, `generic` or `nox` inside a
- *    single build field, an x86-only CPU (Chromebooks, a few Intel tablets), no motion sensors
+ *    single build field (a `generic` fingerprint alone, as on some AOSP phones and GSI ROMs), an x86-only CPU (Chromebooks, a few Intel tablets), no motion sensors
  *    (TV boxes), or a mobile network literally named "Android".
  *
  * Only high-risk signals mean "emulator" under the standard policy.
@@ -94,14 +95,17 @@ object RealDeviceCheck {
                 highFields += name
             }
         }
-        if (fields["fingerprint"].orEmpty().startsWith("generic")) {
-            signals += RiskSignal("emulator.generic_fingerprint", highRisk = true)
-            highFields += "fingerprint"
-        }
         if (fields["brand"].orEmpty().startsWith("generic") && fields["device"].orEmpty().startsWith("generic")) {
             signals += RiskSignal("emulator.generic_brand_device", highRisk = true)
             highFields += "brand"
             highFields += "device"
+        }
+        // Some budget AOSP phones and GSI ROMs also report a "generic..." fingerprint, so it only
+        // counts as high risk next to other emulator evidence. On its own it falls through to the
+        // low-risk weak-word check below (emulator.generic_build:fingerprint).
+        if (fields["fingerprint"].orEmpty().startsWith("generic") && signals.any { it.highRisk }) {
+            signals += RiskSignal("emulator.generic_fingerprint", highRisk = true)
+            highFields += "fingerprint"
         }
 
         // --- Low-risk: weak words in a field not already reported as high-risk

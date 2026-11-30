@@ -38,8 +38,11 @@ object CloneDetector {
 
     /** Signals for a data directory, given this app's [ownPackage]. Pure, for tests. */
     fun classify(dataDir: String, ownPackage: String): List<RiskSignal> {
-        val (user, host, rest) = legacy.find(dataDir)?.let { Triple(0, it.groupValues[1], it.groupValues[2]) }
-            ?: (perUser.find(dataDir) ?: adoptable.find(dataDir))?.let {
+        // No data dir (rare, e.g. during direct boot) says nothing about a container.
+        val dir = dataDir.trimEnd('/')
+        if (dir.isEmpty()) return emptyList()
+        val (user, host, rest) = legacy.find(dir)?.let { Triple(0, it.groupValues[1], it.groupValues[2]) }
+            ?: (perUser.find(dir) ?: adoptable.find(dir))?.let {
                 Triple(it.groupValues[1].toIntOrNull() ?: 0, it.groupValues[2], it.groupValues[3])
             }
             ?: return listOf(RiskSignal("clone.virtual_container:unknown_path", highRisk = true))

@@ -18,7 +18,7 @@ never closes or uninstalls your app.
 
 ```yaml
 dependencies:
-  device_safety_info: ^2.0.0
+  device_safety_info: ^2.1.0
 ```
 
 ```dart
@@ -104,6 +104,8 @@ Finds a rooted Android phone or a jailbroken iPhone. Root lets other apps read y
 if (await DeviceSafety.root.isDetected()) blockPayments();
 ```
 
+An iPhone app running on a Mac reports `unsupported`, not jailbroken.
+
 Android ✅ iOS ✅ · [example](example/lib/features/root_page.dart)
 
 ### Emulator / simulator
@@ -113,6 +115,9 @@ Finds an emulator or simulator. Fraud farms run many fake devices on them.
 ```dart
 if (await DeviceSafety.emulator.isDetected()) blockSignUp();
 ```
+
+Covers the Android Studio emulator, Genymotion, BlueStacks, Nox, LDPlayer, MEmu, Cuttlefish,
+Windows Subsystem for Android and Waydroid.
 
 Android ✅ iOS ✅ · [example](example/lib/features/emulator_page.dart)
 
@@ -128,7 +133,8 @@ Android ✅ iOS ✅ · [example](example/lib/features/hooking_page.dart)
 
 ### Debugger
 
-Finds a debugger attached to your app. It is expected while you run from your IDE.
+Finds a debugger attached to your app. It is expected while you run from your IDE. A debuggable
+(test) build is a low sign, so it only counts under `strict`.
 
 ```dart
 if (await DeviceSafety.debugger.isDetected()) blockPayments();
@@ -162,12 +168,15 @@ Weak phone settings. Each check is "detected" when the phone is in the risky sta
 
 ```dart
 await DeviceSafety.posture.screenLock.isDetected();     // no screen lock
-await DeviceSafety.posture.developerMode.isDetected();  // developer options on
+await DeviceSafety.posture.developerMode.isDetected();  // developer options or debugging on
 await DeviceSafety.posture.storeInstall.isDetected();   // not installed from a store
 await DeviceSafety.posture.unknownSources.isDetected(); // can install unknown apps
 await DeviceSafety.posture.playProtect.isDetected();    // Play Protect off
 await DeviceSafety.posture.externalStorage.isDetected(); // app on an SD card
 ```
+
+Developer options, USB debugging and Wireless debugging are high signs, so they count by
+default. Turn the check off while you develop: see [Debug and test builds](#debug-and-test-builds).
 
 Screen lock and store install: Android ✅ iOS ✅. The rest: Android only ·
 [example](example/lib/features/posture_page.dart)
@@ -301,6 +310,8 @@ await DeviceSafety.screen.setOverlayMode(.blur);  // blur while recorded
 DeviceSafety.screen.onScreenshot.listen((_) => warnUser());
 ```
 
+The block stays on when Android recreates the screen (rotation, dark mode, low memory).
+
 Android ✅ iOS ✅ · [example](example/lib/features/screenshot_page.dart)
 
 ### App switcher
@@ -322,6 +333,8 @@ Copy a code that is hidden from clipboard previews and cleared after a delay.
 await DeviceSafety.clipboard.copySecure('123456', clearAfter: const Duration(seconds: 30));
 ```
 
+The delayed clear only removes your copy. If the user copied something else since, it stays.
+
 Android ✅ iOS ✅ · [example](example/lib/features/clipboard_page.dart)
 
 ### Tapjacking
@@ -336,7 +349,8 @@ Android only · [example](example/lib/features/tapjacking_page.dart)
 
 ### Idle timeout
 
-Log out when nobody touches the app for a while.
+Log out when nobody uses the app for a while. Time in the background counts. Typing in
+`SecureEditableText` counts as use; call `IdleTimeoutGuard.reset(context)` for other input.
 
 ```dart
 IdleTimeoutGuard(
@@ -539,6 +553,20 @@ await DeviceSafety.initialize(DeviceSafetyConfig(
 For every option (allowlists, cache, timeouts, signal overrides), see the
 [advanced guide](docs/advanced.md#configuration). [Example](example/lib/features/settings_page.dart).
 
+### Debug and test builds
+
+Developer options are on while you develop, and test builds are debuggable. Turn those checks
+off outside release builds:
+
+```dart
+await DeviceSafety.initialize(DeviceSafetyConfig(
+  policies: {if (!kReleaseMode) CheckType.developerMode: .off},
+));
+```
+
+To tell users what to fix, show `report.flags`: each flag names the setting, for example "USB
+debugging is on".
+
 ## Platform setup
 
 Most features need no setup. Some need a line in your app:
@@ -585,14 +613,15 @@ flutter run
 - On-device checks can be bypassed by a skilled attacker who controls the phone. For anything
   valuable, also verify [App integrity](#app-integrity) on your server
   ([why](docs/advanced.md#limits-of-on-device-checks)).
-- Results are cached for 30 seconds. Pass `refresh: true` to run a check again.
+- Results are cached for 30 seconds and dropped when the app returns to the foreground. Pass
+  `refresh: true` to run a check again.
 - Checks that don't exist on a platform return `unsupported` instead of a wrong answer.
 
 ## Learn more
 
 - [Advanced guide](docs/advanced.md): how checks work, every option, every signal, platform
   setup, limits, performance
-- [MIGRATION.md](MIGRATION.md): upgrading from 1.x
+- [MIGRATION.md](MIGRATION.md): upgrading from 1.x or 2.0
 - [CHANGELOG.md](CHANGELOG.md)
 - [Device test matrix](docs/testing.md)
 

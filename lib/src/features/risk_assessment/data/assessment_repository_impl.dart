@@ -100,6 +100,7 @@ final class AssessmentRepositoryImpl implements AssessmentRepository {
       if (!types.contains(type)) continue;
       final fromNative = nativeReport(native, _nativeSignals(type, native));
       final platform = out[type];
+      if (platform != null && isIosAppOnMac(platform)) continue;
       if (platform != null) {
         out[type] = platform
             .merge(fromNative)

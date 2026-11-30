@@ -43,7 +43,9 @@ final class PinningConfig {
 
   /// The pins for [host], or `null` if it isn't pinned.
   Set<String>? pinsFor(String host) {
+    // A fully qualified name (`api.example.com.`) is the same host.
     var h = host.toLowerCase();
+    if (h.endsWith('.')) h = h.substring(0, h.length - 1);
     if (pins[h] case final p?) return p;
     if (!includeSubdomains) return null;
     for (var i = h.indexOf('.'); i != -1; i = h.indexOf('.')) {

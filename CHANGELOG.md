@@ -1,3 +1,36 @@
+## 2.1.0
+
+### Behavior changes
+
+* Developer options, USB debugging and Wireless debugging are **high risk** (detected by default).
+* Emulator: a `generic` fingerprint alone is low risk; high only next to other emulator evidence.
+* iOS app on a Mac: `root` and `hooking` report `unsupported` instead of jailbroken.
+* Cached results are dropped when the app returns to the foreground.
+
+### New
+
+* Signal `developer_mode.adb_wifi_enabled` (Wireless debugging, Android 11+).
+* Emulator detection for Cuttlefish, Windows Subsystem for Android and Waydroid.
+* `RiskFlag.forResult()` and `RiskFlag.signals`: flags name the signal that fired.
+* `IdleTimeoutGuard.reset(context)`; `SecureEditableText` calls it while typing.
+
+### Fixes
+
+* Android: screenshot blocking, touch filtering, capture overlay and screenshot events survive
+  activity recreation and apply to a late-attached activity.
+* Idle timeout counts time in the background and hardware key presses.
+* Clipboard auto-clear removes only the plugin's own copy (Android, iOS).
+* Screen capture: foldable cover screens and switched-off displays no longer count as mirroring.
+* App cloning: an empty or trailing-slash data directory is no longer a virtual container.
+* Keyboard and accessibility checks read the system-app flag from the platform service, so
+  hidden OEM packages aren't reported as third-party.
+* `libshadowhook.so` / `libshadow.so` in system folders are low risk (`hooking.inline_hook_library`),
+  not high: ShadowHook is also used by legitimate SDKs.
+* StrongBox key generation falls back to the TEE on `ProviderException`.
+* iOS: call end is reported when an audio interruption ends.
+* IOC blocklist and pinning match host names with a trailing dot.
+* Android screenshot stream below 14 reports `permission_denied` without media permission.
+
 ## 2.0.0
 
 A rewrite around one entry point, `DeviceSafety`, with typed results, configurable policies,
@@ -326,7 +359,7 @@ final emulator = await DeviceSafetyInfo.emulatorCheck;
   opt out via `tools:node="remove"` if they didn't want it. Apps that call
   `isUnknownSourcesEnabled` must now add `<uses-permission android:name=
   "android.permission.REQUEST_INSTALL_PACKAGES" />` to their own `AndroidManifest.xml` (see
-  README's [Permissions (Android)](README.md#permissions-android) section). Apps that don't
+  README's [Permissions (Android)](README.md#platform-setup) section). Apps that don't
   use the feature need no manifest change. Without the permission,
   `isUnknownSourcesEnabled` already degraded to `false` via the existing
   `SecurityException` catch in `UnknownSourcesCheck.kt`, so no native code changed.

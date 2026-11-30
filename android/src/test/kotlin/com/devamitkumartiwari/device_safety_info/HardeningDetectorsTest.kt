@@ -182,6 +182,31 @@ class HookingTest {
     }
 
     @Test
+    fun shadowHookInSystemIsLowRiskButXposedIsHigh() {
+        val shadow = HookDetector.hookReport(
+            exists = { it == "/system/lib64/libshadowhook.so" },
+            classLoadable = { false },
+            stackTrace = { emptyList() },
+            maps = { noMaps },
+        )
+        assertEquals(
+            listOf("hooking.inline_hook_library:libshadowhook.so" to false),
+            shadow.signals.map { it.id to it.highRisk },
+        )
+
+        val xposed = HookDetector.hookReport(
+            exists = { it == "/system/lib/libxposed.so" },
+            classLoadable = { false },
+            stackTrace = { emptyList() },
+            maps = { noMaps },
+        )
+        assertEquals(
+            listOf("hooking.system_library:libxposed.so" to true),
+            xposed.signals.map { it.id to it.highRisk },
+        )
+    }
+
+    @Test
     fun mapsScanFindsZygiskEraFrameworks() {
         val lines = sequenceOf(
             "7f00-7f01 r-xp 0 fd:01 9 /apex/com.android.runtime/lib64/bionic/libc.so",

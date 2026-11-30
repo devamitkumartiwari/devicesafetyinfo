@@ -86,6 +86,8 @@ Two defences apply in either mode:
 ### Caching and speed
 
 - Results are cached for 30 s by default (`cacheTtl`); pass `refresh: true` to bypass the cache.
+  The cache is also dropped when the app returns to the foreground, where the user may have
+  changed a setting.
   `hooking` and `debugger` are never cached, because Frida or a debugger can attach at any moment.
 - Concurrent calls for the same check share one native call.
 - Every check has a timeout (5 s by default).
@@ -214,12 +216,12 @@ property value, a library or a package name).
 | Check | High (standard and strict) | Low (strict only) |
 |---|---|---|
 | `root` (Android) | `root.su_executable`, `root.binary_executable` (`su`, `magisk`, `ksud`, `apd`, `resetprop` in `PATH`), `root.manager_file` (Magisk, KernelSU, APatch, SuperSU files), `root.manager_app` (root managers and LSPosed installed), `root.mount_marker`, `root.system_rw`, `root.system_overlay` (systemless-root mounts, read-write system partitions), `root.ro_secure_off`, `root.adb_root`, `root.selinux_permissive`, `root.selinux_disabled`, `root.lineage_root_access`, `root.debuggable_user_build`, `root.native_files`, `root.native_mounts` | `root.su_present`, `root.binary_present`, `root.busybox`, `root.cloak_app` (RootCloak, Hide My Applist, Lucky Patcher...), `root.test_keys`, `root.debug_build`, `root.recovery_boot`, `root.verifiedboot_unlocked`, `root.bootloader_unlocked`, `root.mock_location_allowed`, `root.native_su_present`, `root.checker_error` |
-| `root` (iOS) | `root.jailbreak_<check>` for each failed IOSSecuritySuite check, `root.native_jailbreak_files` (`/var/jb`, Sileo, Substrate... checked from C) | `root.jailbreak_urlSchemes` |
-| `emulator` | `emulator.hardware`, `emulator.qemu`, `emulator.qemu_prop`, `emulator.file` (QEMU pipes; Genymotion, BlueStacks, Nox, MEmu, LDPlayer files), `emulator.build_name`, `emulator.generic_fingerprint`, `emulator.generic_brand_device`, `emulator.simulator` | `emulator.generic_build`, `emulator.x86_only`, `emulator.no_motion_sensors`, `emulator.network_operator` |
-| `hooking` | `hooking.frida_maps`, `hooking.frida_threads`, `hooking.frida_fds`, `hooking.frida_port`, `hooking.frida_server`, `hooking.text_patched` (libc code differs from disk: an inline hook), `hooking.framework_mapped` (LSPosed, EdXposed, Riru, Zygisk modules, Shamiko in memory), `hooking.xposed_class`, `hooking.stack_frame`, `hooking.system_library`, `hooking.dyld_injection`, iOS `hooking.<check>` | `hooking.rwx_library` (a library mapped writable and executable outside system and app paths) |
+| `root` (iOS) | `root.jailbreak_<check>` for each failed IOSSecuritySuite check, `root.native_jailbreak_files` (`/var/jb`, Sileo, Substrate... checked from C) | `root.jailbreak_urlSchemes`, `root.ios_app_on_mac` (an iPhone app on a Mac; the check reports `unsupported`) |
+| `emulator` | `emulator.hardware` (incl. Cuttlefish), `emulator.qemu`, `emulator.qemu_prop`, `emulator.file` (QEMU pipes; Genymotion, BlueStacks, Nox, MEmu, LDPlayer files), `emulator.build_name` (incl. Cuttlefish, Windows Subsystem for Android, Waydroid), `emulator.generic_fingerprint` (only next to other emulator evidence), `emulator.generic_brand_device`, `emulator.simulator` | `emulator.generic_build` (incl. a `generic` fingerprint alone, as on some AOSP phones and GSI ROMs), `emulator.x86_only`, `emulator.no_motion_sensors`, `emulator.network_operator` |
+| `hooking` | `hooking.frida_maps`, `hooking.frida_threads`, `hooking.frida_fds`, `hooking.frida_port`, `hooking.frida_server`, `hooking.text_patched` (libc code differs from disk: an inline hook), `hooking.framework_mapped` (LSPosed, EdXposed, Riru, Zygisk modules, Shamiko in memory), `hooking.xposed_class`, `hooking.stack_frame`, `hooking.system_library`, `hooking.dyld_injection`, iOS `hooking.<check>` | `hooking.rwx_library` (a library mapped writable and executable outside system and app paths), `hooking.inline_hook_library` (ShadowHook in a system folder), `hooking.ios_app_on_mac` |
 | `debugger` | `debugger.attached`, `debugger.traced` | `debugger.debuggable_build` |
 | `tampering` | `tampering.signature_mismatch`, `tampering.signature_unreadable` (Android), `tampering.team_id_mismatch` (iOS) | `tampering.provisioning_profile` (iOS) |
-| `developerMode` | | `developer_mode.enabled`, `developer_mode.adb_enabled` |
+| `developerMode` | `developer_mode.enabled`, `developer_mode.adb_enabled` (USB debugging), `developer_mode.adb_wifi_enabled` (Wireless debugging, Android 11+) | |
 | `screenLock` | `screen_lock.none` | |
 | `storeInstall` | | `store_install.unknown_installer` |
 | `externalStorage` | | `external_storage.installed` |
@@ -441,6 +443,17 @@ A clean result is not proof of a clean device. Treat the on-device checks as fas
 signals, and a server-verified Play Integrity or App Attest verdict as the authority for
 anything valuable.
 
+### Setups that look like an attack
+
+Some legitimate setups trigger a check. If one applies to your app, lower that signal with
+`signalOverrides` (keys are exact signal ids) or turn the check off:
+
+| Setup | Signal | Why |
+|---|---|---|
+| An SDK that inline-hooks libc (some APM and crash SDKs built on ShadowHook) | `hooking.text_patched` | it rewrites libc code in memory, like Frida does |
+| Another protection SDK that `ptrace`s its own process | `debugger.traced` | the process has a tracer |
+| Debug and test builds | `developer_mode.enabled`, `developer_mode.adb_enabled`, `developer_mode.adb_wifi_enabled`, `debugger.debuggable_build` | expected while developing; easiest is `policies: {if (!kReleaseMode) CheckType.developerMode: .off}` |
+
 ## Android setup
 
 The plugin declares `ACCESS_NETWORK_STATE`, `DETECT_SCREEN_CAPTURE`, `DETECT_SCREEN_RECORDING`
@@ -453,7 +466,8 @@ only for the features you use:
   ```xml
   <uses-permission android:name="android.permission.READ_PHONE_STATE" />
   ```
-- **Screenshot events on Android 10 to 13** (Android 14+ needs nothing):
+- **Screenshot events on Android 10 to 13** (Android 14+ needs nothing). Without the
+  permission, `onScreenshot` reports a `permission_denied` error instead of staying silent:
   ```xml
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
   <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />

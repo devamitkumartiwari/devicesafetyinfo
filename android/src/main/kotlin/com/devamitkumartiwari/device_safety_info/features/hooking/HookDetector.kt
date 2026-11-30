@@ -41,6 +41,11 @@ object HookDetector {
         Signatures.hookLibraries.firstOrNull { lib ->
             exists("/system/lib/$lib") || exists("/system/lib64/$lib")
         }?.let { signals += RiskSignal("hooking.system_library:$it", highRisk = true) }
+        // General-purpose inline-hook libraries (ShadowHook) that legitimate SDKs also use. In a
+        // system folder they're worth reporting, but not enough to block a user: low risk.
+        Signatures.lowRiskHookLibraries.firstOrNull { lib ->
+            exists("/system/lib/$lib") || exists("/system/lib64/$lib")
+        }?.let { signals += RiskSignal("hooking.inline_hook_library:$it", highRisk = false) }
         // Classes that exist in this process only when an Xposed-family framework loaded them.
         Signatures.xposedClasses.firstOrNull(classLoadable)?.let {
             signals += RiskSignal("hooking.xposed_class:$it", highRisk = true)

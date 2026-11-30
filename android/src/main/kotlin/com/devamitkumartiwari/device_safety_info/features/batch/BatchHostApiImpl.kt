@@ -58,7 +58,7 @@ class BatchHostApiImpl(
         "appCloning" to CloneDetector::report,
         "mitm" to UserCaDetector::report,
         "keyboard" to KeyboardDetector::report,
-        "screenCapture" to { ctx -> ScreenProtectionHostApiImpl.captureReport(ctx, recording) },
+        "screenCapture" to { ctx -> ScreenProtectionHostApiImpl.captureReport(ctx, recording, host.activity) },
     )
 
     override suspend fun runChecks(request: BatchRequestMsg): BatchResultMsg = coroutineScope {

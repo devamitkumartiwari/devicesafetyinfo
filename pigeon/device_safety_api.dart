@@ -218,7 +218,11 @@ class DeviceKeyInfoMsg {
 @HostApi()
 abstract class DeviceKeyHostApi {
   @async
-  DeviceKeyInfoMsg create(String alias, Uint8List? challenge, bool preferStrongBox);
+  DeviceKeyInfoMsg create(
+    String alias,
+    Uint8List? challenge,
+    bool preferStrongBox,
+  );
 
   @async
   DeviceKeyInfoMsg? info(String alias);
@@ -246,7 +250,12 @@ abstract class BiometricHostApi {
 
   /// Shows the biometric prompt and, on success, signs [payload] with the biometric-bound key.
   @async
-  Uint8List approve(String alias, Uint8List payload, String title, String reason);
+  Uint8List approve(
+    String alias,
+    Uint8List payload,
+    String title,
+    String reason,
+  );
 
   BiometricKeyStateMsg keyState(String alias);
 

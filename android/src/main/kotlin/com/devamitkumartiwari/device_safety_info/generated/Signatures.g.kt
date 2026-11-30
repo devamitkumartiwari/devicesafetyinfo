@@ -148,13 +148,20 @@ internal object Signatures {
         )
     }
 
-    /** 7 entries. */
+    /** 5 entries. */
     val hookLibraries: List<String> by lazy {
         decode(
             0x21,
-            "4da10d65d5056fdd2e68c8219eb230859154b6e45ebc1a46a60739cd0a0cdf3363d03f99ee218fbc4a8f8742bc1e46ae" +
-            "0968d01568d07571c6509bf72780e04a85a65cb97d48a2106ab5057dc12e62de34d6ec29edf85280fa45b50d51be126e" +
-            "a4456bc0302ad83d",
+            "4da10d6ecd0b78d73d2ed421f5f02a88f45ca7f642a71e46e70378be0965d13672d82bd8ee2bebfe5082f45bb70f57b8" +
+            "106cda487edb5b6ec03284eb279fe74880fc4afb1952a65c6aaf",
+        )
+    }
+
+    /** 2 entries. */
+    val lowRiskHookLibraries: List<String> by lazy {
+        decode(
+            0x99,
+            "f52985fd5dbde745a61070a9063ac80d09dc3e9cd62492fe2e9fa145b2",
         )
     }
 
@@ -212,21 +219,22 @@ internal object Signatures {
         )
     }
 
-    /** 5 entries. */
+    /** 6 entries. */
     val emulatorHardware: List<String> by lazy {
         decode(
             0x9f,
-            "f82981f05d8bfa58d70c44a21072b46879d4327c9364f9ce2896954897fc5c",
+            "f82981f05d8bfa58d70c44a21072b46879d4327c9364f9ce2896954897fc5cd81c53b91244a11f7d",
         )
     }
 
-    /** 12 entries. */
+    /** 15 entries. */
     val emulatorNames: List<String> by lazy {
         decode(
             0xe7,
             "94ea5e83e45ab91771a36d73d40d6edc32a1d628989a2086eb44b2ed4ff20a44ac4e77c90a66c57899c93fd4e37adf90" +
             "52b3f040b20e4eba6f60df0b738a6f70a72990f23a87fe4cb6e943d40846a22f70d10a6bdf3f01c42b86f12592f74be0" +
-            "ea47b60e4cbc186acb6660d13677a9329beb209fe75b82e35cd60950bd1f",
+            "ea47b60e4cbc186acb6660d13677a9329beb209fe75b82e35cd60950bd1f19b61461d60303d9249aec3f9ee05e8fa956" +
+            "b80c05ad1d7eb30766d25d73ca2b9dd22887f1",
         )
     }
 

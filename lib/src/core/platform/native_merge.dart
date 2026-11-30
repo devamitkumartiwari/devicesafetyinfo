@@ -32,6 +32,15 @@ const RiskSignal layerMismatchSignal = RiskSignal(
   source: SignalSource.dart,
 );
 
+/// Signal id the iOS side reports for root when an iPhone app runs on an Apple silicon Mac.
+/// macOS has `/bin/bash`, `ssh` and the other files the native jailbreak check looks for, so
+/// the native root signals are ignored when the platform report carries it.
+const String iosAppOnMacRootSignal = 'root.ios_app_on_mac';
+
+/// Whether [platform] is the root report of an iPhone app running on a Mac.
+bool isIosAppOnMac(CheckReport platform) =>
+    platform.signals.any((s) => s.key == iosAppOnMacRootSignal);
+
 /// Cross-checks the Android root file lookups of both layers; see [layerMismatchSignal].
 List<RiskSignal> rootLayerMismatch(CheckReport platform, NativeChecks native) {
   if (!native.supported || !PlatformGuard.isAndroid) return const [];
@@ -88,6 +97,7 @@ Future<CheckReport> mergePlatformWithNative(
   final fromNative = nativeReport(n, pick(n));
   if (msg != null) {
     final fromPlatform = msg.toDomain();
+    if (isIosAppOnMac(fromPlatform)) return fromPlatform;
     return fromPlatform
         .merge(fromNative)
         // supported: false so the extra signals never change the merged support flag.

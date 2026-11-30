@@ -13,6 +13,7 @@ import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
+import java.security.ProviderException
 import java.security.spec.ECGenParameterSpec
 
 /**
@@ -73,6 +74,10 @@ internal object AndroidKeys {
                 return
             } catch (_: StrongBoxUnavailableException) {
                 // Fall back to the TEE below.
+            } catch (_: ProviderException) {
+                // Some devices report a failed StrongBox generation (e.g. with attestation) as a
+                // generic ProviderException instead. The TEE attempt below still fails loudly.
+                delete(name)
             }
         }
         run(strongBox = false)

@@ -14,7 +14,7 @@ final class IocDomainMatcher {
     _exact.clear();
     _suffixes.clear();
     for (final raw in domains) {
-      final d = raw.trim().toLowerCase();
+      final d = _normalize(raw);
       if (d.isEmpty) continue;
       if (d.startsWith('*.')) {
         _suffixes.add(d.substring(2));
@@ -26,12 +26,19 @@ final class IocDomainMatcher {
 
   /// Whether [host] is on the blocklist.
   bool isBlocked(String host) {
-    final h = host.trim().toLowerCase();
+    final h = _normalize(host);
     if (_exact.contains(h)) return true;
     for (final s in _suffixes) {
       if (h.endsWith('.$s')) return true;
     }
     return false;
+  }
+
+  /// Lower case, trimmed, without the trailing dot of a fully qualified name
+  /// (`evil.example.` is the same host as `evil.example`).
+  static String _normalize(String host) {
+    final h = host.trim().toLowerCase();
+    return h.endsWith('.') ? h.substring(0, h.length - 1) : h;
   }
 
   /// Parses a feed with one domain per line; blank lines and `#` comments are skipped.

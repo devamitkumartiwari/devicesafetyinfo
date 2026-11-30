@@ -4,6 +4,13 @@ import IOSSecuritySuite
 /// in C through FFI and are merged in Dart.
 enum HookingSignals {
     static func hookReport() -> RiskReport {
+        // IOSSecuritySuite's file and localhost-port checks see the Mac's own files and
+        // servers. The C checks (injected dylibs, DYLD_INSERT_LIBRARIES) still run and merge.
+        if PluginSupport.isiOSAppOnMac {
+            return RiskReport(
+                signals: [RiskSignal(id: "hooking.ios_app_on_mac", highRisk: false)],
+                supported: false)
+        }
         let result = IOSSecuritySuite.amIReverseEngineeredWithFailedChecks()
         return hookReport(
             reverseEngineered: result.reverseEngineered,

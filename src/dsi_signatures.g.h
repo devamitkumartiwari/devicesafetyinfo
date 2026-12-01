@@ -76,6 +76,12 @@ __attribute__((unused)) static const unsigned char DSI_SIG_MOUNT_OPTION_MARKERS_
 };
 __attribute__((unused)) static const dsi_sig_t DSI_SIG_MOUNT_OPTION_MARKERS = {DSI_SIG_MOUNT_OPTION_MARKERS_DATA, 25u, 0xdb};
 
+// rootMountPoints: 2 entries
+__attribute__((unused)) static const unsigned char DSI_SIG_ROOT_MOUNT_POINTS_DATA[] = {
+    0x62, 0xf4, 0xb4, 0x31, 0x90, 0xe3, 0x43, 0xbb, 0xe8,
+};
+__attribute__((unused)) static const dsi_sig_t DSI_SIG_ROOT_MOUNT_POINTS = {DSI_SIG_ROOT_MOUNT_POINTS_DATA, 9u, 0x4d};
+
 // protectedMountPoints: 6 entries
 __attribute__((unused)) static const unsigned char DSI_SIG_PROTECTED_MOUNT_POINTS_DATA[] = {
     0xba, 0x3c, 0xcc, 0xf9, 0x48, 0xab, 0x0b, 0x43, 0xa0, 0x74, 0x34, 0xb4, 0x0c, 0x7e, 0xd3, 0x31,

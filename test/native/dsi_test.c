@@ -74,8 +74,15 @@ static void test_mounts(void) {
       "overlay /product overlay ro,lowerdir=/data/adb/modules/m/product:/product 0 0"));
   // Read-write system partition.
   EXPECT(dsi_mount_line_suspicious("/dev/block/dm-0 /system ext4 rw,seclabel 0 0"));
-  // tmpfs inside a system partition.
-  EXPECT(dsi_mount_line_suspicious("tmpfs /system/xbin tmpfs rw,seclabel 0 0"));
+  // Stock OEM ROMs: partitions layered onto system folders, read-write vendor/product.
+  EXPECT(!dsi_mount_line_suspicious("tmpfs /system/xbin tmpfs rw,seclabel 0 0"));
+  EXPECT(!dsi_mount_line_suspicious(
+      "overlay /product/app overlay ro,seclabel,lowerdir=/mnt/vendor/mi_ext/product/app/:/product/app 0 0"));
+  EXPECT(!dsi_mount_line_suspicious(
+      "overlay /system/etc/permissions overlay ro,lowerdir=/my_product/etc/permissions:/system/etc/permissions 0 0"));
+  EXPECT(!dsi_mount_line_suspicious("/dev/block/dm-2 /vendor ext4 rw,seclabel,relatime 0 0"));
+  EXPECT(!dsi_mount_line_suspicious("/dev/block/dm-5 /product ext4 rw,seclabel 0 0"));
+  EXPECT(!dsi_mount_line_suspicious("/dev/block/dm-1 /system_ext ext4 rw,seclabel 0 0"));
   // Stock lines.
   EXPECT(!dsi_mount_line_suspicious("/dev/block/dm-0 / ext4 ro,seclabel,relatime 0 0"));
   EXPECT(!dsi_mount_line_suspicious("/dev/block/dm-3 /vendor erofs ro,seclabel 0 0"));

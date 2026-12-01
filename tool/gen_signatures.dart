@@ -27,6 +27,7 @@ const Set<String> cLists = {
   'rootManagerPaths',
   'mountSources',
   'mountOptionMarkers',
+  'rootMountPoints',
   'protectedMountPoints',
   'protectedMountPrefixes',
   'fridaMapMarkers',
@@ -40,6 +41,7 @@ const Set<String> cLists = {
 /// mock location, cloners) can see them on Android 11+.
 const List<String> queriedLists = [
   'rootManagerPackages',
+  'rootToolPackages',
   'rootCloakPackages',
   'remoteAccessPackages',
   'mockLocationPackages',

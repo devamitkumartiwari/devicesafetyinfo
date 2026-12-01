@@ -42,9 +42,9 @@ class CloneDetectorTest {
     }
 
     @Test
-    fun unknownLayoutIsTreatedAsContainer() {
+    fun unknownLayoutIsReportedButLowRisk() {
         val s = CloneDetector.classify("/storage/emulated/0/virtual/$own", own)
-        assertTrue(s.single().highRisk)
+        assertEquals(listOf(RiskSignal("clone.virtual_container:unknown_path", false)), s)
     }
 }
 

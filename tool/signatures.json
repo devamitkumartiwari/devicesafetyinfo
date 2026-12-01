@@ -43,7 +43,8 @@
     "/data/adb/apd"
   ],
 
-  "rootBinaries": ["su", "magisk", "daemonsu", "ksud", "apd", "resetprop", "magiskpolicy"],
+  "rootBinaries": ["magisk", "daemonsu", "ksud", "resetprop", "magiskpolicy"],
+  "weakRootBinaries": ["su", "apd"],
   "lowRiskBinaries": ["busybox"],
 
   "rootManagerPackages": [
@@ -56,16 +57,19 @@
     "com.noshufou.android.su.elite",
     "com.thirdparty.superuser",
     "com.yellowes.su",
+    "me.weishu.kernelsu",
+    "me.bmax.apatch",
+    "org.lsposed.manager",
+    "org.meowcat.edxposed.manager"
+  ],
+
+  "rootToolPackages": [
     "com.kingroot.kinguser",
     "com.kingo.root",
     "com.smedialink.oneclickroot",
     "com.zhiqupk.root.global",
     "com.alephzain.framaroot",
-    "me.weishu.kernelsu",
-    "me.bmax.apatch",
-    "org.lsposed.manager",
     "de.robv.android.xposed.installer",
-    "org.meowcat.edxposed.manager",
     "com.saurik.substrate"
   ],
 
@@ -86,6 +90,7 @@
 
   "mountSources": ["magisk", "KSU", "APatch"],
   "mountOptionMarkers": ["/data/adb/", "/debug_ramdisk"],
+  "rootMountPoints": ["/", "/system"],
   "protectedMountPoints": ["/", "/system", "/vendor", "/product", "/system_ext", "/odm"],
   "protectedMountPrefixes": ["/system/", "/vendor/", "/product/", "/system_ext/", "/odm/"],
 
@@ -139,7 +144,6 @@
     "/dev/socket/baseband_genyd",
     "/sys/qemu_trace",
     "/system/bin/qemu-props",
-    "/system/lib/libc_malloc_debug_qemu.so",
     "/system/bin/androVM-prop",
     "/system/bin/nox-prop",
     "/system/bin/nox-vbox-sf",
@@ -156,10 +160,11 @@
     "init.svc.qemu-props",
     "init.svc.vbox86-setup",
     "ro.kernel.android.qemud",
-    "qemu.hw.mainkeys",
     "qemu.sf.fake_camera",
     "ro.boot.qemu.avd_name"
   ],
+  "weakEmulatorProps": ["qemu.hw.mainkeys"],
+  "weakEmulatorFiles": ["/system/lib/libc_malloc_debug_qemu.so"],
   "emulatorHardware": ["goldfish", "ranchu", "vbox86", "nox", "ttvm", "cutf_cvm"],
   "emulatorNames": [
     "sdk_gphone",

@@ -18,7 +18,7 @@ never closes or uninstalls your app.
 
 ```yaml
 dependencies:
-  device_safety_info: ^2.1.0
+  device_safety_info: ^2.1.1
 ```
 
 ```dart
@@ -68,7 +68,7 @@ Every check has `isDetected()` (a simple yes/no) and `check()` (the full result)
 ```dart
 final result = await DeviceSafety.root.check();
 result.detected; // true = risky. This is the answer to use.
-result.signals;  // what was found, e.g. [root.su_executable:/system/xbin/su(high)]
+result.signals;  // what was found, e.g. [root.manager_app:com.topjohnwu.magisk(high)]
 result.level;    // none, low (weak sign) or high (strong sign)
 result.status;   // completed, unsupported (not on this platform), error or timedOut
 ```
@@ -566,6 +566,23 @@ await DeviceSafety.initialize(DeviceSafetyConfig(
 
 To tell users what to fix, show `report.flags`: each flag names the setting, for example "USB
 debugging is on".
+
+### When a user is wrongly blocked
+
+Only evidence that needs a root tool or an emulator is high risk, so the standard policy
+doesn't block genuine phones. If a user is still blocked, the signal ids say why. Log them
+whenever you block, so the next report includes the cause:
+
+```dart
+final root = await DeviceSafety.root.check();
+if (root.detected) {
+  log('blocked: ${root.signals.map((s) => s.id)}'); // e.g. to Crashlytics
+  showBlockedScreen();
+}
+```
+
+Then lower that one signal with `signalOverrides` (see the
+[signal catalogue](docs/advanced.md#signal-catalogue)) and report it as an issue.
 
 ## Platform setup
 

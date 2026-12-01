@@ -33,12 +33,19 @@ internal object Signatures {
         )
     }
 
-    /** 7 entries. */
+    /** 5 entries. */
     val rootBinaries: List<String> by lazy {
         decode(
             0x89,
-            "fa45d71344ab1a69aa686bd73869c43c8ad54785e649878a50a81b26bf1168a71d60c53175ac3e9bc6219cfd4d8be75b" +
-            "baf9",
+            "e451b01756a7737ea00d62d93377de5292d3328a954e86f954ac0f54a2041baf0877de2d6edc3c96c82b96",
+        )
+    }
+
+    /** 2 entries. */
+    val weakRootBinaries: List<String> by lazy {
+        decode(
+            0xb5,
+            "c62903cb219c",
         )
     }
 
@@ -50,7 +57,7 @@ internal object Signatures {
         )
     }
 
-    /** 20 entries. */
+    /** 13 entries. */
     val rootManagerPackages: List<String> by lazy {
         decode(
             0x15,
@@ -58,12 +65,20 @@ internal object Signatures {
             "4b6bda2e69dd2dd8eb3289a009d6b700b81d44a30273bf03789a386ac83999f82c9ef61492fd5fb30f57be727aaf0a20" +
             "de3376d93991f42298e04f83a743a20e40be0669a41a0fd53269853c96d32f9bf35396a450b61b54a21d7fec1a65b73d" +
             "6ac17d94ce3b87e35b8bfe1cb8ee43bc1a75a74462cd7163c13d8fc74993f853cbf85bb3f34cbf176fb0123cca1577cb" +
-            "2789d02f83985c89e01aa2e745bc1869a01f3dc91408cc39908a209bf72795e15aa8ad41b81678b31e71c9626adf3ad0" +
-            "ce259dfd2ec6fd59b2f02bb1164de91d78d90763d03496c826daf42c8cf35bb7e647a1154ebc6f75d20925c83169d63b" +
-            "85f76d98fe57aba84ab81440a81c17dd0a619d3b6dcd3f9ee72582fc1786f54fb81d51a51e6cbf0b689a2c67c0239feb" +
-            "6b87f6488fed43a50824a61737a20a6fcd7262da308cfc2eedfb4985a75ca40e4abf167eef056ed83c63ce20f9c422c0" +
-            "e75381fc1fb91142bf1b72a64768c73176c937d4c8269ce25c88e757ab8048bc1232ae0f7ecf3c67d97a9ec63180f84d" +
-            "80e81db7e046ae1178b66b71d60d29dd3489d1239ab64c93ef47aff048a412",
+            "2789d02f83985c89e01aa2e745bc1869a01f3dc91408c233d3d32e9bea2892a05eb9f144b4146cb36d79de4c6bdd3686" +
+            "8b2d83fb358be736b2f64cfc1553b70166d90724dc3991c72a91e94286e250f0e849bc0d42a91b38d80073c23673c22a" +
+            "dbf12284f05fbaf4",
+        )
+    }
+
+    /** 7 entries. */
+    val rootToolPackages: List<String> by lazy {
+        decode(
+            0x4b,
+            "289df46e8ce75bbbf145be0c31ad047adc177ad525fec6239eb42a81e151b2aa59bd1654c70d7ad14d79dc3d9bcf2c98" +
+            "f22c82be58b0e04fbf1342a31d79d2100bd1366d89349df5329fe153f1f442bb0f0cae1c78dc0460b3396ec56197f121" +
+            "9bfa4381ee40fb1a51ab1c79cd0962c05b66cc7e85f1279abd5b8fec5db91440e50a69af146bd1726ac4228cfe2a81f1" +
+            "49e2ea5fba5056ad0668a80321c52866d8268bc1338b",
         )
     }
 
@@ -95,6 +110,14 @@ internal object Signatures {
         decode(
             0xdb,
             "f4e648a41631a40871956127cb339fd12cadeb218aea5cafe8",
+        )
+    }
+
+    /** 2 entries. */
+    val rootMountPoints: List<String> by lazy {
+        decode(
+            0x4d,
+            "62f4b43190e343bbe8",
         )
     }
 
@@ -193,29 +216,44 @@ internal object Signatures {
         )
     }
 
-    /** 19 entries. */
+    /** 18 entries. */
     val emulatorFiles: List<String> by lazy {
         decode(
             0xcd,
             "e2107eb44661d23370f32393d12defb95981fd1dbeef4baa1375b0024ec83676c854d4c62c86b84d8aef58bff507be13" +
             "70b10f12960462d87a8fcc299afd4bc9ea51b5fb4dd0587aa01a3cc90e6bc433898b2993ea2585ef5bb8dc4db41666a2" +
             "6d3bc81b7a9f269bc839acee3389ec53ddab58ab0a54a2033ade0a649e299acb38d9eb3086e044deaa5faa0955ad0239" +
-            "d10d699d3569c52daaf12286fd57bcd949b11957ae2f66db08799d296ea86085e4379ff754cfe547bb5342a4156ad030" +
-            "40992b70c620f7b13695e04e84e500b4144ae41c76b84a7ec73373aa7e8be63599f156cdeb59b9514ba30b37b70a60ce" +
-            "7077cd52d6c4269af413cde85dad1a55b91578a91a3ec72c6adc53d5d2319ce25889a450b0ee08a31c7fb10567d12d72" +
-            "c954d4d13083e35b88a351b3ef07a31274aa0266b94f74d72688c627defa5688a258bfef46a5196ab60a13951271dc22" +
-            "98c9649ef022c8e25cbeef4ea40c76aa1e3ac80d099f229bd3299dee25c6ee58b9f644bb1d7fbf5623921169b1778ac3" +
-            "3b91f5368dbe43aad3618c0219fe4164de6424d42a74c62cdbe837bcdc67a7be1b",
+            "df0d659d386ec33c9aca0ec7e14ab0f62dfb085bba0472d34a6eda342ec6208eb03499fd49e0a85dac0f57af1c37dd0f" +
+            "639b356dd17d81fc2a94be49878800b21c50aa5d37a20b7bd02f77cb3293ec689de65492891fa40756b81677ee0a66d8" +
+            "7269c2318bcf3187e748878a1eab0655b91176ed0b79d97169c83a94c83cefb94e9df846bced08ac1c72ec0675d53073" +
+            "c32088c449dfe44796f856b7ae44a61432a80270d50472da3c90d06482f73fc9f851ade747a41330a40277c80e61cb09" +
+            "859c7ddceb23e7a140b9f54fbf0c7be81960ed2f56c86fc88b3e909a6e8efc42bce605a60d768a316d8455",
         )
     }
 
-    /** 6 entries. */
+    /** 5 entries. */
     val emulatorProps: List<String> by lazy {
         decode(
             0xd1,
             "b81676b24367cd0127c13293d06183e82e98fc36b4ea42a65753b10d3bca0165c960c98b3e91ef37999045b1ab47b608" +
-            "4fad0338dc0a6fc03669c36084f92e9ff538aee340a1554abe5e7adf0c62d83f78db4f87f8299ebc4a86a948b4174695" +
-            "1279d2037fd55b70c67e95f12a98bd4b84e55af81c52af2d77a10a6b",
+            "4fad0338dc0a6fc03669c36084f92e9ff538aee340a15551af5e71df0e69ec3960c52a84fc4499fd1782e841a15252af" +
+            "1c6d91077bd0046cc83d92",
+        )
+    }
+
+    /** 1 entries. */
+    val weakEmulatorProps: List<String> by lazy {
+        decode(
+            0x65,
+            "1469de2f2fc038d8f02582fc5285fe5d",
+        )
+    }
+
+    /** 1 entries. */
+    val weakEmulatorFiles: List<String> by lazy {
+        decode(
+            0x01,
+            "2edb3685e92186bd5589e501b91541a92e75de0a61db385dcd3595eb22b3e25f8cfd01a512",
         )
     }
 

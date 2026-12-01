@@ -5,13 +5,13 @@ import com.devamitkumartiwari.device_safety_info.generated.Signatures
 import java.io.File
 
 /**
- * Looks up root binaries (`su`, `magisk`, KernelSU's `ksud`, APatch's `apd`, `resetprop`, ...)
- * in every directory of the process's `PATH`: the lookup `which su` performs, but in-process,
- * so no subprocess is spawned.
+ * Looks up root binaries in every directory of the process's `PATH`: the lookup `which su`
+ * performs, but in-process, so no subprocess is spawned.
  *
- * Like `which`, a binary only counts as high-risk when this app can execute it. A file that
- * merely exists (common for stock `su`/`busybox` on some Xiaomi, Redmi and Samsung ROMs) is
- * reported as low-risk. `busybox` is always low-risk: several OEMs ship it on stock firmware.
+ * Root-tool binaries (`magisk`, KernelSU's `ksud`, `resetprop`, ...) are high-risk when this app
+ * can execute them, low-risk when they merely exist. `su` and the generic name `apd` are always
+ * low-risk: engineering, carrier and budget OEM ROMs ship an `su`, and an app can't tell whether
+ * it actually grants root. `busybox` is always low-risk: several OEMs ship it on stock firmware.
  */
 object RootCommandsChecker {
 
@@ -21,6 +21,7 @@ object RootCommandsChecker {
         isFile: (File) -> Boolean = { it.isFile },
         canExecute: (File) -> Boolean = { it.canExecute() },
         rootBinaries: List<String> = Signatures.rootBinaries,
+        weakRootBinaries: List<String> = Signatures.weakRootBinaries,
         lowRiskBinaries: List<String> = Signatures.lowRiskBinaries,
     ): List<RiskSignal> {
         val dirs = (path ?: return emptyList())
@@ -37,6 +38,13 @@ object RootCommandsChecker {
                         if (exec) "root.binary_executable:${f.path}" else "root.binary_present:${f.path}",
                         exec,
                     )
+                }
+            }
+            for (bin in weakRootBinaries) {
+                val f = File(dir, bin)
+                if (isFile(f)) {
+                    val id = if (canExecute(f)) "root.binary_executable" else "root.binary_present"
+                    found += RiskSignal("$id:${f.path}", highRisk = false)
                 }
             }
             for (bin in lowRiskBinaries) {

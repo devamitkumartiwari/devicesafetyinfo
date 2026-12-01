@@ -55,7 +55,8 @@ class SystemPropsCheckerTest {
 class RootFilesCheckerTest {
 
     @Test
-    fun executableSuIsHighAndNonExecutableIsLow() {
+    fun suIsLowRiskEvenWhenExecutable() {
+        // Engineering, carrier and budget OEM ROMs ship su; the app can't tell if it grants root.
         val present = setOf("/system/xbin/su", "/sbin/su")
         val s = RootFilesChecker.signals(
             exists = { it in present },
@@ -63,7 +64,7 @@ class RootFilesCheckerTest {
         )
         assertEquals(
             listOf(
-                RiskSignal("root.su_executable:/system/xbin/su", true),
+                RiskSignal("root.su_executable:/system/xbin/su", false),
                 RiskSignal("root.su_present:/sbin/su", false),
             ),
             s,
@@ -198,6 +199,99 @@ class RealDeviceCheckTest {
         // A Chromebook is x86 only: low risk, never high.
         val chromebook = RealDeviceCheck.evaluate("cheets", pixel, supportedAbis = listOf("x86_64", "x86")) { null }
         assertTrue(!chromebook.isHighRisk)
+    }
+}
+
+class StockRomEmulatorTest {
+
+    private fun phone(fingerprint: String, model: String, manufacturer: String, brand: String, device: String, product: String) =
+        mapOf(
+            "fingerprint" to fingerprint, "model" to model, "manufacturer" to manufacturer,
+            "brand" to brand, "device" to device, "product" to product,
+        )
+
+    // Stock phones of every major brand, as their build fields read. None may be high risk.
+    private val stockPhones = listOf(
+        "mt6781" to phone("Redmi/fleur_global/fleur:13/TP1A.220624.014/V816.0.9.0.TKEMIXM:user/release-keys", "2201117SY", "Xiaomi", "Redmi", "fleur", "fleur_global"),
+        "mt6768" to phone("OPPO/CPH2579/OP5961L1:15/AP3A.240617.008/U.1a2b3c4:user/release-keys", "CPH2579", "OPPO", "OPPO", "OP5961L1", "CPH2579"),
+        "qcom" to phone("OnePlus/CPH2581EEA/OP5929L1:14/UKQ1.230924.001/T.R4T2.1:user/release-keys", "CPH2581", "OnePlus", "OnePlus", "OP5929L1", "CPH2581EEA"),
+        "mt6835" to phone("realme/RMX3890/RE5C6CL1:14/UP1A.231005.007/T.17a9:user/release-keys", "RMX3890", "realme", "realme", "RE5C6CL1", "RMX3890"),
+        "mt6789" to phone("vivo/V2250/V2250:14/UP1A.231005.007/compiler240315:user/release-keys", "V2250", "vivo", "vivo", "V2250", "V2250"),
+        "s5e8835" to phone("samsung/a55xnsxx/a55x:14/UP1A.231005.007/A556EXXU1AXC4:user/release-keys", "SM-A556E", "samsung", "samsung", "a55x", "a55xnsxx"),
+        "mt6789" to phone("TECNO/CK7n-OP/TECNO-CK7n:13/TP1A.220624.014/231108V1:user/release-keys", "TECNO CK7n", "TECNO", "TECNO", "TECNO-CK7n", "CK7n-OP"),
+        "mt6789" to phone("Infinix/X6833B-OP/Infinix-X6833B:13/TP1A.220624.014/240110V530:user/release-keys", "Infinix X6833B", "INFINIX", "Infinix", "Infinix-X6833B", "X6833B-OP"),
+        "ums9230" to phone("itel/A665L/itel-A665L:13/TP1A.220624.014/MEMU-240101:user/release-keys", "itel A665L", "itel", "Itel", "itel-A665L", "A665L"),
+        "kirin710" to phone("HUAWEI/MAR-LX1A/HWMAR:10/HUAWEIMAR-L21A/10.0.0.276C185:user/release-keys", "MAR-LX1A", "HUAWEI", "HUAWEI", "HWMAR", "MAR-LX1A"),
+        "qcom" to phone("HONOR/ALI-NX1/HNALI:14/HONORALI-N31/8.0.0.150C431:user/release-keys", "ALI-NX1", "HONOR", "HONOR", "HNALI", "ALI-NX1"),
+        "qcom" to phone("motorola/penang_g/penang:14/U1TPS34.29-37-7-6/0c8a4:user/release-keys", "moto g54 5G", "motorola", "motorola", "penang", "penang_g"),
+        "lenox" to phone("google/husky/husky:15/AP4A.250105.002/12701944:user/release-keys", "Pixel 8 Pro", "Google", "google", "husky", "husky"),
+        // More brands, including budget and rugged MediaTek/Unisoc phones.
+        "qcom" to phone("POCO/marble_global/marble:14/UKQ1.230804.001/OS1.0.4.0.UMRMIXM:user/release-keys", "23049PCD8G", "Xiaomi", "POCO", "marble", "marble_global"),
+        "qcom" to phone("Nothing/Pong/Pong:14/UP1A.231005.007/2402291830:user/release-keys", "A065", "Nothing", "Nothing", "Pong", "Pong"),
+        "qcom" to phone("Sony/XQ-DQ72/XQ-DQ72:14/67.1.A.2.208/067001A002020802181539:user/release-keys", "XQ-DQ72", "Sony", "Sony", "XQ-DQ72", "XQ-DQ72"),
+        "qcom" to phone("asus/WW_AI2302/ASUS_AI2302:14/UKQ1.230917.001/34.1010.0820.75:user/release-keys", "ASUS_AI2302", "asus", "asus", "ASUS_AI2302", "WW_AI2302"),
+        "mt6789" to phone("Lenovo/TB350FU/TB350FU:13/TP1A.220624.014/S000231_230904_ROW:user/release-keys", "Lenovo TB350FU", "LENOVO", "Lenovo", "TB350FU", "TB350FU"),
+        "ums9230" to phone("ZTE/P963F60/P963F60:13/TP1A.220624.014/20230815.154420:user/release-keys", "ZTE Blade A54", "ZTE", "ZTE", "P963F60", "P963F60"),
+        "qcom" to phone("nubia/NX729J-EEAOP/NX729J:14/UKQ1.230917.001/nubia.20240226.104310:user/release-keys", "NX729J", "nubia", "nubia", "NX729J", "NX729J-EEAOP"),
+        "qcom" to phone("Nokia/Nova_00WW/NOVA_sprout:14/UP1A.231005.007/00WW_3_400:user/release-keys", "Nokia G42 5G", "HMD Global", "Nokia", "NOVA_sprout", "Nova_00WW"),
+        "mt6768" to phone("TCL/T612B_EEA/Tokyo_Lite:13/TP1A.220624.014/v4ALM-0:user/release-keys", "T612B", "TCL", "TCL", "Tokyo_Lite", "T612B_EEA"),
+        "mt6768" to phone("alps/vnd_k69v1_64/k69v1_64:13/TP1A.220624.014/1695112042:user/release-keys", "LAVA Blaze 2", "LAVA", "LAVA", "LAVA_Blaze_2", "LAVA_Blaze_2"),
+        "mt6765" to phone("Micromax/IN_2b/IN_2b:11/RP1A.200720.011/1638257290:user/test-keys", "IN_2b", "Micromax", "Micromax", "IN_2b", "IN_2b"),
+        "mt6789" to phone("Blackview/BV8900_EEA/BV8900:13/TP1A.220624.014/1690270523:user/release-keys", "BV8900", "Blackview", "Blackview", "BV8900", "BV8900_EEA"),
+        "mt6789" to phone("DOOGEE/V30T_EEA/V30T:13/TP1A.220624.014/1700000000:user/release-keys", "V30T", "DOOGEE", "DOOGEE", "V30T", "V30T_EEA"),
+        "mt6769" to phone("UMIDIGI/A13_Pro_Max_EEA/A13_Pro_Max:12/SP1A.210812.016/1659497155:user/release-keys", "A13 Pro Max", "UMIDIGI", "UMIDIGI", "A13_Pro_Max", "A13_Pro_Max_EEA"),
+        "mt6765" to phone("Unknown/full_k65v1_64_bsp/k65v1_64_bsp:10/QP1A.190711.020/1600000000:user/release-keys", "Cubot Note 7", "CUBOT", "CUBOT", "CUBOT_NOTE_7", "Note_7"),
+        "qcom" to phone("Fairphone/FP5/FP5:14/UKQ1.230924.001/FP5.UTT2.B.051:user/release-keys", "FP5", "Fairphone", "Fairphone", "FP5", "FP5"),
+        "mt6789" to phone("REDMAGIC/NX709J/NX709J:13/TKQ1.221220.001/nubia.20230601:user/release-keys", "NX709J", "nubia", "REDMAGIC", "NX709J", "NX709J"),
+        "qcom" to phone("meizu/meizu_20_Global/meizu20:13/TKQ1.221114.001/1681294000:user/release-keys", "meizu 20", "Meizu", "meizu", "meizu20", "meizu_20_Global"),
+        "exynos9611" to phone("samsung/m31nsxx/m31:12/SP1A.210812.016/M315FXXU4CWB1:user/release-keys", "SM-M315F", "samsung", "samsung", "m31", "m31nsxx"),
+    )
+
+    @Test
+    fun stockPhonesOfEveryBrandAreNotEmulators() {
+        for ((hardware, fields) in stockPhones) {
+            // Some ROMs set qemu.hw.mainkeys for the navigation bar.
+            val r = RealDeviceCheck.evaluate(
+                hardware,
+                fields,
+                supportedAbis = listOf("arm64-v8a", "armeabi-v7a"),
+                hasMotionSensors = true,
+                networkOperatorName = "Jio 4G",
+            ) { if (it == "qemu.hw.mainkeys") "0" else null }
+            assertTrue(!r.isHighRisk, "${fields["model"]}: ${r.signals}")
+        }
+    }
+
+    @Test
+    fun weakEmulatorMarkersAreLowRisk() {
+        val r = RealDeviceCheck.evaluate(
+            "qcom",
+            stockPhones.first().second,
+            exists = { it == "/system/lib/libc_malloc_debug_qemu.so" },
+        ) { if (it == "qemu.hw.mainkeys") "1" else null }
+        assertEquals(
+            listOf(
+                "emulator.qemu_prop_weak:qemu.hw.mainkeys" to false,
+                "emulator.file_weak:/system/lib/libc_malloc_debug_qemu.so" to false,
+            ),
+            r.signals.map { it.id to it.highRisk },
+        )
+    }
+
+    @Test
+    fun realEmulatorsAreStillHighRisk() {
+        val avd = RealDeviceCheck.evaluate(
+            "ranchu",
+            phone("google/sdk_gphone64_arm64/emu64a:14/UE1A.230829.036/1:userdebug/dev-keys", "sdk_gphone64_arm64", "Google", "google", "emu64a", "sdk_gphone64_arm64"),
+        ) { if (it == "ro.boot.qemu") "1" else null }
+        assertTrue(avd.isHighRisk)
+        val genymotion = RealDeviceCheck.evaluate(
+            "vbox86",
+            phone("generic/vbox86p/vbox86p:11/RQ1A/1:userdebug/test-keys", "Google Pixel 3", "Genymobile", "generic", "vbox86p", "vbox86p"),
+        ) { null }
+        assertTrue(genymotion.isHighRisk)
+        val nox = RealDeviceCheck.evaluate("nox", stockPhones.first().second) { null }
+        assertTrue(nox.isHighRisk, "Nox hardware still matches as a prefix")
     }
 }
 

@@ -28,14 +28,14 @@ void main() {
 
   group('root', () {
     test('platform high signal is detected under standard', () async {
-      f.root.root = report([high('root.su_executable:/system/bin/su')]);
+      f.root.root = report([high('root.manager_file:/debug_ramdisk/magisk')]);
       f.ffi = const FakeNativeChecks(dsi.DSI_ROOT_FILES_HIGH);
       make();
       final r = await DeviceSafety.root.check();
       expect(r.status, CheckStatus.completed);
       expect(r.detected, isTrue);
       expect(r.signals.map((s) => s.key), [
-        'root.su_executable',
+        'root.manager_file',
         'root.native_files',
       ]);
     });
@@ -49,7 +49,7 @@ void main() {
         r.signals.map((s) => s.id),
         contains('integrity.layer_mismatch:root_files'),
       );
-      // C found nothing (libc hooked), Kotlin found su.
+      // C found nothing (libc hooked), Kotlin found Magisk.
       f.ffi = const FakeNativeChecks();
       f.root.root = report([high('root.manager_file:/sbin/magisk')]);
       make();

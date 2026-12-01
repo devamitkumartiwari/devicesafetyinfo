@@ -8,9 +8,10 @@ import java.io.File
  * Checks for root-related files: `su` binaries, and Magisk, KernelSU, APatch, SuperSU and
  * Superuser artifacts. The same lists (from `tool/signatures.json`) are checked again in C.
  *
- * `su` paths are high-risk only when this app can actually execute them: some stock OEM ROMs
- * leave a non-executable `su` behind, which is reported as low-risk instead. Root-manager
- * artifacts never ship on stock firmware, so their mere presence is high-risk. Most `/data/adb`
+ * `su` is low-risk whether or not this app can execute it: engineering, carrier and some
+ * budget OEM ROMs ship an `su` binary, and the app can't tell whether it actually grants root.
+ * Root-manager artifacts (Magisk, KernelSU, APatch, SuperSU) never ship on stock firmware, so
+ * their mere presence is high-risk. Most `/data/adb`
  * paths are hidden from apps by SELinux; they're checked for devices where the policy is loose.
  */
 object RootFilesChecker {
@@ -26,7 +27,7 @@ object RootFilesChecker {
         for (path in suPaths) {
             if (exists(path)) {
                 val exec = canExecute(path)
-                found += RiskSignal(if (exec) "root.su_executable:$path" else "root.su_present:$path", exec)
+                found += RiskSignal(if (exec) "root.su_executable:$path" else "root.su_present:$path", highRisk = false)
             }
         }
         for (path in rootManagerPaths) {

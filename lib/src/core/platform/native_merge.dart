@@ -23,8 +23,8 @@ const RiskSignal platformCheckFailedSignal = RiskSignal(
   source: SignalSource.dart,
 );
 
-/// Reported when the Kotlin and C root checks disagree about the same file list: one found an
-/// executable `su` or a root-manager artifact and the other didn't. Both read the same paths,
+/// Reported when the Kotlin and C root checks disagree about the same file list: one found a
+/// root-manager artifact (Magisk, KernelSU, APatch, SuperSU) and the other didn't. Both read the same paths,
 /// so a disagreement means one layer was hooked to hide them (or, rarely, a race).
 const RiskSignal layerMismatchSignal = RiskSignal(
   'integrity.layer_mismatch:root_files',
@@ -45,7 +45,7 @@ bool isIosAppOnMac(CheckReport platform) =>
 List<RiskSignal> rootLayerMismatch(CheckReport platform, NativeChecks native) {
   if (!native.supported || !PlatformGuard.isAndroid) return const [];
   final platformFound = platform.signals.any(
-    (s) => s.key == 'root.su_executable' || s.key == 'root.manager_file',
+    (s) => s.key == 'root.manager_file',
   );
   final nativeFound = native.bits & dsi.DSI_ROOT_FILES_HIGH != 0;
   return platformFound == nativeFound ? const [] : const [layerMismatchSignal];

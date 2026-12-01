@@ -68,10 +68,14 @@ object PostureReports {
             highRisk = false,
         )
 
-    /** Setting value 1 = enabled, -1 = disabled, anything else = unknown. */
+    /**
+     * Setting value 1 = enabled, -1 = disabled, anything else = unknown. Low risk either way:
+     * newer Play Store versions keep the switch in their own storage, so a stale -1 can't be
+     * told apart from a real "off". Play Integrity's playProtectVerdict is the reliable source.
+     */
     fun playProtect(context: Context): RiskReport = when (PlayProtectStatusCheck.getStatus(context)) {
         1 -> RiskReport.EMPTY
-        -1 -> RiskReport(listOf(RiskSignal("play_protect.disabled", highRisk = true)))
+        -1 -> RiskReport(listOf(RiskSignal("play_protect.disabled", highRisk = false)))
         else -> RiskReport(listOf(RiskSignal("play_protect.unknown", highRisk = false)))
     }
 }

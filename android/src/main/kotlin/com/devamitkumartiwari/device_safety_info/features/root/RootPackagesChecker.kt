@@ -11,8 +11,9 @@ import com.devamitkumartiwari.device_safety_info.generated.Signatures
  * ...) and root-cloaking or app-patching tools. The plugin's manifest declares these packages in
  * `<queries>` so they're visible on Android 11+.
  *
- * Root managers are high-risk. Cloaking/patching tools are low-risk: they point to intent but
- * don't need root to be installed. Magisk can repackage itself under a random name, so finding
+ * Root managers (Magisk, KernelSU, APatch, SuperSU, LSPosed) are high-risk. One-click root apps,
+ * the legacy Xposed/Substrate installers and cloaking/patching tools are low-risk: they point to
+ * intent but can be installed on a phone that isn't rooted. Magisk can repackage itself under a random name, so finding
  * nothing is not proof.
  */
 object RootPackagesChecker {
@@ -20,9 +21,13 @@ object RootPackagesChecker {
     fun signals(
         isInstalled: (String) -> Boolean,
         managers: List<String> = Signatures.rootManagerPackages,
+        tools: List<String> = Signatures.rootToolPackages,
         cloaks: List<String> = Signatures.rootCloakPackages,
     ): List<RiskSignal> =
         managers.filter(isInstalled).map { RiskSignal("root.manager_app:$it", highRisk = true) } +
+            // One-click root apps and the legacy Xposed/Substrate installers are often installed on
+            // phones where rooting failed or never ran, so they're only low risk.
+            tools.filter(isInstalled).map { RiskSignal("root.root_tool_app:$it", highRisk = false) } +
             cloaks.filter(isInstalled).map { RiskSignal("root.cloak_app:$it", highRisk = false) }
 
     fun signals(context: Context): List<RiskSignal> {

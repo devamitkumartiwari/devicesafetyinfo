@@ -12,7 +12,7 @@ import '../domain/posture_repository.dart';
 /// | [storeInstall] | | not installed from Play / App Store / TestFlight |
 /// | [externalStorage] | | installed on external storage |
 /// | [unknownSources] | | may install other apps |
-/// | [playProtect] | disabled | state unknown |
+/// | [playProtect] | | disabled, state unknown (the setting can be stale; use Play Integrity) |
 ///
 /// Developer options are normally on while you develop and test, so turn the check off outside
 /// release builds: `policies: {if (!kReleaseMode) CheckType.developerMode: RiskPolicy.off}`.

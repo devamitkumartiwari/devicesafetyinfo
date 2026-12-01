@@ -1,3 +1,24 @@
+## 2.1.1
+
+### Fixes
+
+Genuine phones were flagged as rooted or emulators. These are now low risk (reported, not blocking):
+
+* Root: OEM partitions layered onto system folders (`root.system_overlay`; Xiaomi, Oppo, vivo,
+  Samsung and other stock ROMs) and read-write vendor/product partitions
+  (`root.system_rw_partition`). The native `root.native_mounts` check no longer flags them.
+* Root: `ro.debuggable=1` on a `user` build, SELinux permissive/disabled, LineageOS root access.
+* Root: an `su` binary, even an executable one (`root.su_executable`, `su`/`apd` in `PATH`, native
+  `root.native_su_present`). Engineering, carrier and budget ROMs ship `su`. Magisk, KernelSU,
+  APatch and SuperSU files, mounts and apps stay high.
+* Root: one-click root apps and the legacy Xposed/Substrate installers (`root.root_tool_app`).
+* Emulator: `qemu.hw.mainkeys` (`emulator.qemu_prop_weak`) and the old QEMU malloc-debug library
+  (`emulator.file_weak`).
+* Emulator: hardware markers match as a prefix; emulator names are no longer matched inside the
+  build fingerprint.
+* App cloning: an unrecognised data folder (`clone.virtual_container:unknown_path`).
+* Play Protect: `play_protect.disabled`, which reads a setting that can be stale.
+
 ## 2.1.0
 
 ### Behavior changes

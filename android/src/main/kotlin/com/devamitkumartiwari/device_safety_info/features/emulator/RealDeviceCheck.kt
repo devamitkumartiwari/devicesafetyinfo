@@ -22,8 +22,10 @@ import java.io.File
  *    (including Cuttlefish, Windows Subsystem for Android and Waydroid), the classic `generic`
  *    brand **and** `generic` device pair, or a `generic` fingerprint next to any of these.
  *  - **Low-risk**: hints that also fit some real devices. `unknown`, `generic` or `nox` inside a
- *    single build field (a `generic` fingerprint alone, as on some AOSP phones and GSI ROMs), an x86-only CPU (Chromebooks, a few Intel tablets), no motion sensors
- *    (TV boxes), or a mobile network literally named "Android".
+ *    single build field (a `generic` fingerprint alone, as on some AOSP phones and GSI ROMs),
+ *    `qemu.hw.mainkeys` (many ROMs set it for the navigation bar), a QEMU malloc-debug library
+ *    old phones ship, an x86-only CPU (Chromebooks, a few Intel tablets), no motion sensors (TV
+ *    boxes), or a mobile network literally named "Android".
  *
  * Only high-risk signals mean "emulator" under the standard policy.
  */
@@ -65,9 +67,10 @@ object RealDeviceCheck {
     ): RiskReport {
         val signals = mutableListOf<RiskSignal>()
 
-        // --- High-risk: hardware
+        // --- High-risk: hardware. Matched as a prefix (goldfish_x86, ranchu, vbox86, ...), so a
+        // short marker like "nox" can't match inside a real board name.
         val hw = hardware.lowercase()
-        if (Signatures.emulatorHardware.any { hw.contains(it) }) {
+        if (Signatures.emulatorHardware.any { hw.startsWith(it) }) {
             signals += RiskSignal("emulator.hardware:$hw", highRisk = true)
         }
 
@@ -79,17 +82,29 @@ object RealDeviceCheck {
         Signatures.emulatorProps.firstOrNull { property(it) != null }?.let {
             signals += RiskSignal("emulator.qemu_prop:$it", highRisk = true)
         }
+        // --- Low-risk: emulator properties real ROMs also set (qemu.hw.mainkeys controls the
+        // navigation bar on many phones)
+        Signatures.weakEmulatorProps.firstOrNull { property(it) != null }?.let {
+            signals += RiskSignal("emulator.qemu_prop_weak:$it", highRisk = false)
+        }
 
         // --- High-risk: QEMU pipes and vendor emulator files
         Signatures.emulatorFiles.firstOrNull(exists)?.let {
             signals += RiskSignal("emulator.file:$it", highRisk = true)
         }
+        // --- Low-risk: emulator files that old real phones also ship (Android 6 and lower)
+        Signatures.weakEmulatorFiles.firstOrNull(exists)?.let {
+            signals += RiskSignal("emulator.file_weak:$it", highRisk = false)
+        }
 
         val fields = buildFields.mapValues { it.value.lowercase() }
 
-        // --- High-risk: emulator-only names
+        // --- High-risk: emulator-only names, in model, manufacturer, brand, device and product.
+        // Not in the fingerprint: its build codes (e.g. "TKEMIXM") can contain a short marker by
+        // chance, and every emulator also names itself in those fields.
         val highFields = mutableSetOf<String>()
         for ((name, value) in fields) {
+            if (name == "fingerprint") continue
             if (Signatures.emulatorNames.any { value.contains(it) }) {
                 signals += RiskSignal("emulator.build_name:$name", highRisk = true)
                 highFields += name

@@ -2,7 +2,12 @@
 
 ## From 2.0 to 2.1
 
-No API changes. Behavior that can change what your app sees:
+**2.1.1:** signals that stock ROMs can show (OEM partitions on system folders, an `su` binary,
+debug and SELinux properties, `qemu.hw.mainkeys`, ...) are now low risk, so genuine phones are no
+longer blocked as rooted or emulators. Root tools (Magisk, KernelSU, APatch, SuperSU) and real
+emulators are still high. See the [CHANGELOG](CHANGELOG.md).
+
+**2.1.0:** No API changes. Behavior that can change what your app sees:
 
 - **Developer options, USB debugging and Wireless debugging are high risk.**
   `DeviceSafety.posture.developerMode` is now detected under the default policy. Turn it off

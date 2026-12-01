@@ -45,7 +45,9 @@ object CloneDetector {
             ?: (perUser.find(dir) ?: adoptable.find(dir))?.let {
                 Triple(it.groupValues[1].toIntOrNull() ?: 0, it.groupValues[2], it.groupValues[3])
             }
-            ?: return listOf(RiskSignal("clone.virtual_container:unknown_path", highRisk = true))
+            // A layout we don't recognise (an OEM storage scheme, a new Android version) isn't
+            // proof of a container, so it's only low risk.
+            ?: return listOf(RiskSignal("clone.virtual_container:unknown_path", highRisk = false))
         val signals = mutableListOf<RiskSignal>()
         if (host != ownPackage || rest.isNotEmpty()) {
             signals += RiskSignal("clone.virtual_container:$host", highRisk = true)

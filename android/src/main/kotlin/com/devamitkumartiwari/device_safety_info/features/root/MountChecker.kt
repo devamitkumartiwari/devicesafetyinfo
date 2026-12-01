@@ -5,16 +5,23 @@ import com.devamitkumartiwari.device_safety_info.generated.Signatures
 import java.io.File
 
 /**
- * Looks for systemless-root mounts in this process's mount namespace (`/proc/self/mounts`):
+ * Looks for systemless-root mounts in this process's mount namespace (`/proc/self/mounts`).
+ *
+ * High risk, only what root tools do:
  *  - a mount whose source is Magisk, KernelSU or APatch, or whose options point into
- *    `/data/adb` (module overlays) or `/debug_ramdisk`;
- *  - a system partition (`/`, `/system`, `/vendor`, ...) mounted read-write. This covers the
- *    "can write to a protected location" test: an app's own uid can't write there even on a
- *    rooted device, but a root tool remounting the partition read-write shows up here;
- *  - a tmpfs or overlay mounted *inside* a system partition (how modules replace binaries).
+ *    `/data/adb` (module overlays) or `/debug_ramdisk` (`root.mount_marker`);
+ *  - `/` or `/system` mounted read-write (`root.system_rw`). An app can't write there even on a
+ *    rooted device, but a root tool remounting the partition read-write shows up here.
+ *
+ * Low risk, because stock OEM ROMs do it too:
+ *  - another system partition (`/vendor`, `/product`, `/system_ext`, `/odm`) mounted
+ *    read-write (`root.system_rw_partition`);
+ *  - a tmpfs or overlay mounted inside a system partition (`root.system_overlay`). Xiaomi
+ *    (`mi_ext`), Oppo/realme/OnePlus (`my_*`), Samsung, vivo, Huawei and others layer their own
+ *    partitions onto system folders this way.
  *
  * Magisk's DenyList and Shamiko unmount these from processes they hide root from, so an empty
- * result is not proof. The C side runs the same check with direct syscalls.
+ * result is not proof. The C side runs the high-risk part of this check with direct syscalls.
  */
 object MountChecker {
 
@@ -27,6 +34,7 @@ object MountChecker {
         lines: Sequence<String>,
         sources: List<String> = Signatures.mountSources,
         optionMarkers: List<String> = Signatures.mountOptionMarkers,
+        rootPoints: List<String> = Signatures.rootMountPoints,
         protectedPoints: List<String> = Signatures.protectedMountPoints,
         protectedPrefixes: List<String> = Signatures.protectedMountPrefixes,
     ): List<RiskSignal> {
@@ -41,12 +49,17 @@ object MountChecker {
                 found += RiskSignal("root.mount_marker:$point", highRisk = true)
                 continue
             }
-            if (point in protectedPoints && fs in diskFs && options.split(',').first() == "rw") {
+            val rw = options.split(',').first() == "rw"
+            if (rw && fs in diskFs && point in rootPoints) {
                 found += RiskSignal("root.system_rw:$point", highRisk = true)
                 continue
             }
+            if (rw && fs in diskFs && point in protectedPoints) {
+                found += RiskSignal("root.system_rw_partition:$point", highRisk = false)
+                continue
+            }
             if (fs in overlayFs && protectedPrefixes.any { point.startsWith(it) }) {
-                found += RiskSignal("root.system_overlay:$point", highRisk = true)
+                found += RiskSignal("root.system_overlay:$point", highRisk = false)
             }
         }
         return found.toList()

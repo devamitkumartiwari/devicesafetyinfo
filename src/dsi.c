@@ -219,7 +219,10 @@ static int dsi_in_list(const dsi_sig_t* sig, const char* value, int prefix) {
   return 0;
 }
 
-// A /proc/mounts line showing systemless root. Mirrors MountChecker.kt.
+// A /proc/mounts line showing systemless root: the high-risk part of MountChecker.kt. Only
+// what root tools do counts here. OEM partitions overlaid onto system folders (Xiaomi mi_ext,
+// Oppo my_*, ...) and read-write vendor/product partitions occur on stock ROMs, so they are
+// left to the low-risk Kotlin signals.
 static int dsi_mount_line_suspicious(const char* line) {
   char source[512], point[512], fs[64], opts[2048];
   const char* p = line;
@@ -237,10 +240,7 @@ static int dsi_mount_line_suspicious(const char* line) {
   int disk_fs = !strcmp(fs, "ext4") || !strcmp(fs, "erofs") || !strcmp(fs, "f2fs") ||
                 !strcmp(fs, "squashfs") || !strcmp(fs, "overlay");
   int rw = strncmp(opts, "rw", 2) == 0 && (opts[2] == ',' || opts[2] == 0);
-  if (disk_fs && rw && dsi_in_list(&DSI_SIG_PROTECTED_MOUNT_POINTS, point, 0)) return 1;
-
-  int overlay_fs = !strcmp(fs, "tmpfs") || !strcmp(fs, "overlay");
-  if (overlay_fs && dsi_in_list(&DSI_SIG_PROTECTED_MOUNT_PREFIXES, point, 1)) return 1;
+  if (disk_fs && rw && dsi_in_list(&DSI_SIG_ROOT_MOUNT_POINTS, point, 0)) return 1;
   return 0;
 }
 
@@ -445,7 +445,8 @@ static int tracer_attached(void) {
   return traced;
 }
 
-// Returns DSI_ROOT_FILES_HIGH, DSI_ROOT_FILES_LOW or 0. Same lists as RootFilesChecker.kt.
+// Returns DSI_ROOT_FILES_HIGH (a root-manager artifact), DSI_ROOT_FILES_LOW (an su binary) or 0.
+// Same lists and levels as RootFilesChecker.kt.
 static uint32_t root_files(void) {
   char path[256];
   dsi_sig_iter managers = {&DSI_SIG_ROOT_MANAGER_PATHS, 0};
@@ -456,7 +457,7 @@ static uint32_t root_files(void) {
   dsi_sig_iter su = {&DSI_SIG_SU_PATHS, 0};
   while (dsi_sig_next(&su, path, sizeof(path))) {
     if (dsi_access(path, F_OK) == 0) {
-      if (dsi_access(path, X_OK) == 0) return DSI_ROOT_FILES_HIGH;
+      // Stock engineering, carrier and budget ROMs ship su too: low risk even if executable.
       level = DSI_ROOT_FILES_LOW;
     }
   }

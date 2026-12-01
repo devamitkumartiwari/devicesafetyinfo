@@ -23,7 +23,8 @@ class SignaturesTest {
         assertEquals("/system/xbin/su", Signatures.suPaths.first())
         assertTrue("/data/adb/ksu" in Signatures.rootManagerPaths)
         assertTrue("com.topjohnwu.magisk" in Signatures.rootManagerPackages)
-        assertTrue(Signatures.rootBinaries.containsAll(listOf("su", "ksud", "apd", "resetprop")))
+        assertTrue(Signatures.rootBinaries.containsAll(listOf("magisk", "ksud", "resetprop")))
+        assertEquals(listOf("su", "apd"), Signatures.weakRootBinaries)
         assertTrue(Signatures.suPaths.none { it.isEmpty() })
     }
 }
@@ -40,16 +41,18 @@ class ModernRootTest {
 
     @Test
     fun rootBinariesInPathAreFoundInProcess() {
-        val present = setOf("/sbin/ksud", "/system/bin/busybox", "/system/xbin/su")
+        val present = setOf("/sbin/ksud", "/system/bin/busybox", "/system/xbin/su", "/system/bin/su")
         val s = RootCommandsChecker.signals(
             path = "/sbin:/system/bin::/system/xbin:/sbin",
             isFile = { it.path.replace(File.separatorChar, '/') in present },
-            canExecute = { it.name != "su" },
+            canExecute = { it.path.replace(File.separatorChar, '/') != "/system/xbin/su" },
         )
         assertEquals(
             setOf(
                 "root.binary_executable:/sbin/ksud" to true,
                 "root.busybox:/system/bin/busybox" to false,
+                // su ships on some stock ROMs: low risk, executable or not.
+                "root.binary_executable:/system/bin/su" to false,
                 "root.binary_present:/system/xbin/su" to false,
             ),
             s.map { it.id.replace(File.separatorChar, '/') to it.highRisk }.toSet(),
@@ -58,8 +61,9 @@ class ModernRootTest {
     }
 
     @Test
-    fun insecureBuildPropertiesAreHighRisk() {
+    fun insecureBuildPropertiesAreHighOnlyWhenRootOnly() {
         val props = mapOf(
+            "ro.secure" to "0",
             "service.adb.root" to "1",
             "ro.boot.selinux" to "permissive",
             "persist.sys.root_access" to "3",
@@ -69,13 +73,40 @@ class ModernRootTest {
         val s = SystemPropsChecker.signals { props[it] }.associate { it.id to it.highRisk }
         assertEquals(
             mapOf(
+                // Only root tools produce these.
+                "root.ro_secure_off:0" to true,
                 "root.adb_root:1" to true,
-                "root.selinux_permissive:permissive" to true,
-                "root.lineage_root_access:3" to true,
-                "root.debuggable_user_build" to true,
+                // Some budget retail ROMs ship these: reported, but low risk.
+                "root.selinux_permissive:permissive" to false,
+                "root.lineage_root_access:3" to false,
+                "root.debuggable_user_build" to false,
             ),
             s,
         )
+    }
+
+    @Test
+    fun stockOemRomPropertiesAreNeverHighRisk() {
+        // Property sets seen on stock retail ROMs, including budget MediaTek/Unisoc builds.
+        val roms = listOf(
+            mapOf("ro.build.type" to "user", "ro.debuggable" to "1", "ro.secure" to "1"),
+            mapOf("ro.build.type" to "user", "ro.boot.selinux" to "permissive", "ro.secure" to "1"),
+            mapOf("ro.build.type" to "user", "ro.build.tags" to "test-keys", "ro.secure" to "1"),
+            mapOf("ro.build.type" to "user", "ro.boot.verifiedbootstate" to "orange"),
+            mapOf("ro.build.type" to "user", "ro.secure" to "1", "ro.boot.selinux" to "enforcing"),
+            // Budget MediaTek/Unisoc ROMs that ship several of these at once
+            mapOf(
+                "ro.build.type" to "user", "ro.secure" to "1", "ro.debuggable" to "1",
+                "ro.build.tags" to "test-keys", "ro.boot.selinux" to "permissive",
+                "ro.allow.mock.location" to "1", "ro.boot.verifiedbootstate" to "orange",
+            ),
+            // Custom-ROM-like OEM builds that keep the LineageOS property
+            mapOf("ro.build.type" to "user", "ro.secure" to "1", "persist.sys.root_access" to "1"),
+        )
+        for (props in roms) {
+            val s = SystemPropsChecker.signals { props[it] }
+            assertTrue(s.none { it.highRisk }, "high-risk on a stock ROM $props: $s")
+        }
     }
 
     @Test
@@ -103,19 +134,22 @@ class ModernRootTest {
             "magisk /system/bin tmpfs rw,seclabel 0 0",
             "KSU /vendor/bin overlay ro,seclabel 0 0",
             "overlay /product overlay ro,lowerdir=/data/adb/modules/x/product:/product 0 0",
+            "/dev/block/dm-4 /system ext4 rw,seclabel 0 0",
             "/dev/block/dm-1 /system_ext ext4 rw,seclabel 0 0",
             "tmpfs /system/xbin tmpfs rw,seclabel 0 0",
             "/dev/block/sda1 /data f2fs rw,lazytime 0 0",
         )
         assertEquals(
             listOf(
-                "root.mount_marker:/system/bin",
-                "root.mount_marker:/vendor/bin",
-                "root.mount_marker:/product",
-                "root.system_rw:/system_ext",
-                "root.system_overlay:/system/xbin",
+                "root.mount_marker:/system/bin" to true,
+                "root.mount_marker:/vendor/bin" to true,
+                "root.mount_marker:/product" to true,
+                "root.system_rw:/system" to true,
+                // Stock OEM ROMs do these too: reported, but low risk.
+                "root.system_rw_partition:/system_ext" to false,
+                "root.system_overlay:/system/xbin" to false,
             ),
-            MountChecker.signals(lines).map { it.id },
+            MountChecker.signals(lines).map { it.id to it.highRisk },
         )
     }
 
@@ -132,6 +166,47 @@ class ModernRootTest {
     }
 
     @Test
+    fun stockOemRomMountsAreNeverHighRisk() {
+        // Mount layouts of stock ROMs: OEM partitions layered onto system folders, read-write
+        // vendor/product partitions. None of these may block a genuine phone.
+        val oemLines = sequenceOf(
+            // Xiaomi / Redmi / POCO (MIUI, HyperOS)
+            "overlay /product/app overlay ro,seclabel,lowerdir=/mnt/vendor/mi_ext/product/app/:/product/app 0 0",
+            "overlay /product/priv-app overlay ro,seclabel,lowerdir=/mnt/vendor/mi_ext/product/priv-app/:/product/priv-app 0 0",
+            "/dev/block/dm-6 /cust ext4 ro,seclabel 0 0",
+            // Oppo / realme / OnePlus (ColorOS, realme UI, OxygenOS)
+            "/dev/block/dm-7 /my_product erofs ro,seclabel 0 0",
+            "overlay /system/etc/permissions overlay ro,seclabel,lowerdir=/my_product/etc/permissions:/system/etc/permissions 0 0",
+            "tmpfs /product/overlay tmpfs ro,seclabel 0 0",
+            // vivo / iQOO, Huawei / Honor, Motorola: OEM partitions inside system folders
+            "overlay /system/app overlay ro,seclabel,lowerdir=/vgc/app:/system/app 0 0",
+            "/dev/block/dm-8 /system/cust ext4 ro,seclabel 0 0",
+            "tmpfs /vendor/oem tmpfs rw,seclabel 0 0",
+            // Samsung and MediaTek budget ROMs: read-write vendor/product partitions
+            "/dev/block/dm-2 /vendor ext4 rw,seclabel,relatime 0 0",
+            "/dev/block/dm-5 /product ext4 rw,seclabel 0 0",
+            "/dev/block/dm-9 /odm erofs ro,seclabel 0 0",
+            // Sony, Asus, Nothing, Nokia/HMD: OEM and carrier partitions
+            "/dev/block/dm-10 /oem ext4 ro,seclabel 0 0",
+            "overlay /system/vendor/overlay overlay ro,seclabel,lowerdir=/oem/overlay:/system/vendor/overlay 0 0",
+            "/dev/block/dm-11 /system/product/carrier ext4 ro,seclabel 0 0",
+            // Lenovo, Motorola, ZTE/nubia, TCL: preload and region partitions
+            "tmpfs /system/preload tmpfs ro,seclabel 0 0",
+            "overlay /product/etc overlay ro,lowerdir=/mnt/region/product/etc:/product/etc 0 0",
+            // Budget MediaTek/Unisoc (Lava, Micromax, Blackview, Doogee, Umidigi, Cubot)
+            "/dev/block/platform/bootdevice/by-name/vendor /vendor ext4 rw,seclabel,relatime 0 0",
+            "tmpfs /vendor/firmware tmpfs rw,seclabel 0 0",
+            "/dev/block/dm-12 /system_ext ext4 rw,seclabel 0 0",
+            // Samsung: carrier partitions
+            "/dev/block/dm-13 /prism ext4 ro,seclabel 0 0",
+            "/dev/block/dm-14 /optics ext4 ro,seclabel 0 0",
+            "overlay /system/carrier overlay ro,lowerdir=/prism/carrier:/system/carrier 0 0",
+        )
+        val signals = MountChecker.signals(oemLines)
+        assertTrue(signals.none { it.highRisk }, "high-risk on a stock ROM: $signals")
+    }
+
+    @Test
     fun rootManagerAppsAreHighAndCloakingAppsLow() {
         val installed = setOf("com.topjohnwu.magisk", "com.tsng.hidemyapplist", "com.example.app")
         val s = RootPackagesChecker.signals(isInstalled = { it in installed })
@@ -139,6 +214,20 @@ class ModernRootTest {
             listOf(
                 "root.manager_app:com.topjohnwu.magisk" to true,
                 "root.cloak_app:com.tsng.hidemyapplist" to false,
+            ),
+            s.map { it.id to it.highRisk },
+        )
+    }
+
+    @Test
+    fun oneClickRootAppsAloneAreLowRisk() {
+        // Often installed on budget phones where rooting failed or never ran.
+        val installed = setOf("com.kingroot.kinguser", "de.robv.android.xposed.installer")
+        val s = RootPackagesChecker.signals(isInstalled = { it in installed })
+        assertEquals(
+            listOf(
+                "root.root_tool_app:com.kingroot.kinguser" to false,
+                "root.root_tool_app:de.robv.android.xposed.installer" to false,
             ),
             s.map { it.id to it.highRisk },
         )

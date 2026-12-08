@@ -72,6 +72,14 @@ public sealed class IntegrityOptions
     public bool IsAppleProduction =>
         string.Equals(AppleEnvironment, "production", StringComparison.OrdinalIgnoreCase);
 
+    // ---- Secure env ----
+
+    /// <summary>
+    /// Shared key the env key server sends in X-Env-Verify-Key when calling /env/verify.
+    /// Empty disables the endpoint. Set it from a secret store, not appsettings.json.
+    /// </summary>
+    public string EnvVerifyKey { get; set; } = "";
+
     /// <summary>App ID as App Attest hashes it into rpIdHash: "TEAMID.bundle.id".</summary>
     public string AppleAppId => $"{AppleTeamId}.{BundleId}";
 }
@@ -88,3 +96,4 @@ public sealed record AttestRequest(string KeyId, string Attestation, string Chal
 public sealed record AssertRequest(string KeyId, string Assertion, string ClientData);
 public sealed record DeviceCheckRequest(string Token);
 public sealed record DeviceCheckUpdateRequest(string Token, bool Bit0, bool Bit1);
+public sealed record EnvVerifyRequest(string Platform, string Token, string RequestHash, string? KeyId);

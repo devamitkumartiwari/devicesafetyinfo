@@ -17,6 +17,7 @@ extension SignalMsgMapping on SignalMsg {
   /// The domain signal.
   RiskSignal toDomain() => RiskSignal(id, switch (level) {
     SignalLevelMsg.high => RiskLevel.high,
+    SignalLevelMsg.medium => RiskLevel.medium,
     SignalLevelMsg.low => RiskLevel.low,
   });
 }

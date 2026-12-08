@@ -1,5 +1,17 @@
 # Migrating
 
+## From 2.1 to 2.2
+
+Three tiers: `RiskPolicy.light` (new, default: high signals only), `standard` (medium and high)
+and `strict` (any). Signals have a new level, `RiskLevel.medium`.
+
+- **Default config:** `light` blocks what 2.1's default did, except a read-write `/` or `/system`.
+- **You set `RiskPolicy.standard` explicitly** (e.g. `defaultPolicy: RiskPolicy.standard`): it now
+  also counts medium signals such as an executable `su` or a read-write `/system`. To keep the 2.1
+  behavior, use `RiskPolicy.light`.
+- **You `switch` over `RiskLevel` or `RiskPolicy`:** add the `medium` / `light` cases.
+- A read-write `/` or `/system` partition (`root.system_rw`) is medium, no longer high.
+
 ## From 2.0 to 2.1
 
 **2.1.1:** signals that stock ROMs can show (OEM partitions on system folders, an `su` binary,

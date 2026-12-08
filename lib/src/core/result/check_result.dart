@@ -75,6 +75,12 @@ final class CheckResult {
       if (s.level == RiskLevel.high) s,
   ];
 
+  /// The [RiskLevel.medium] signals.
+  List<RiskSignal> get medium => [
+    for (final s in signals)
+      if (s.level == RiskLevel.medium) s,
+  ];
+
   /// The [RiskLevel.low] signals.
   List<RiskSignal> get low => [
     for (final s in signals)

@@ -55,7 +55,7 @@ final class LocationSpoofingApi extends DetectionApi {
 ///
 /// High risk: `clone.virtual_container:<host>` (the app runs inside another app, such as
 /// Parallel Space or VirtualXposed). Low risk: `clone.secondary_user` (Dual Messenger, Second
-/// Space, Secure Folder), `clone.work_profile`, `clone.cloner_installed:<package>`,
+/// Space, Secure Folder), `clone.work_profile`, `clone.cloner_installed:<package>`. Medium:
 /// `clone.virtual_container:unknown_path` (a data folder layout the check doesn't recognise).
 /// iOS: unsupported.
 final class AppCloningApi extends DetectionApi {

@@ -25,3 +25,23 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Plain env mode (readable config). Secure mode uses secrets/app.env below instead.
+  assets:
+    - config.env
+    - config.staging.env
+    - config.prod.env
+    - env.schema.yaml
+
+# Secure env (encrypted at build time into the native library). See the "Env" demo.
+hooks:
+  user_defines:
+    device_safety_info:
+      secure_env:
+        file: secrets/app.env
+        schema: env.schema.yaml
+        guard: standard
+        # Server key tier (L3) and signed refresh: build with the server's seal or KEK, e.g.
+        # remote:
+        #   seal_file: /tmp/ci/env.seal          # from `dart run device_safety_info:env seal`
+        #   refresh_public_key: <ENV_REFRESH_PUBLIC_KEY>
+        # then run with --dart-define=ENV_SERVER=http://10.0.2.2:8787/env (see server_dart).

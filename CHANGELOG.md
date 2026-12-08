@@ -1,3 +1,28 @@
+## 2.2.0
+
+### New
+
+* Detection tiers for every check: `RiskPolicy.light` (high only), `standard` (medium + high),
+  `strict` (any). Adds `RiskLevel.medium` and `CheckResult.medium`.
+* Medium signals: executable `su`, read-write `/` or `/system`, SELinux off, debuggable release,
+  LineageOS root, one-click root apps, `generic` fingerprint alone, x86-only CPU,
+  `qemu.hw.mainkeys`, old QEMU library, ShadowHook in a system folder, unknown app data folder,
+  Play Protect off.
+* App config (`package:device_safety_info/env.dart`):
+  * Plain `config.env` or secure (encrypted into the app at build time); same code for both.
+  * Typed getters, profiles, schema, security levels L1–L4.
+  * Secure mode: tamper checks before every read, wipeable `SecretValue`, biometric keys,
+    Kotlin/Swift access.
+  * Server tier (`env_server.dart`): attested key release, signed refresh, L4 vault proxy.
+  * CLI: `dart run device_safety_info:env` (`init`, `doctor`, `gen`, `audit`, `scan`, `seal`, ...).
+  * Lint rules: `packages/device_safety_info_lints`.
+
+### Behavior changes
+
+* Default policy is now `light` (same as 2.1.1 `standard`, except read-write `/system`).
+* `standard` now includes medium signals. Use `light` for the 2.1.x behavior.
+* Read-write `/` or `/system` (`root.system_rw`) is now medium, not high.
+
 ## 2.1.1
 
 ### Fixes

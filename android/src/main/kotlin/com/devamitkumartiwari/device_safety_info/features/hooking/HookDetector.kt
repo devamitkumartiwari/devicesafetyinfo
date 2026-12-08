@@ -3,6 +3,7 @@ package com.devamitkumartiwari.device_safety_info.features.hooking
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Debug
+import com.devamitkumartiwari.device_safety_info.core.RiskLevel
 import com.devamitkumartiwari.device_safety_info.core.RiskReport
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 import com.devamitkumartiwari.device_safety_info.generated.Signatures
@@ -42,10 +43,10 @@ object HookDetector {
             exists("/system/lib/$lib") || exists("/system/lib64/$lib")
         }?.let { signals += RiskSignal("hooking.system_library:$it", highRisk = true) }
         // General-purpose inline-hook libraries (ShadowHook) that legitimate SDKs also use. In a
-        // system folder they're worth reporting, but not enough to block a user: low risk.
+        // system folder they're worth reporting, but not proof of hooking: medium.
         Signatures.lowRiskHookLibraries.firstOrNull { lib ->
             exists("/system/lib/$lib") || exists("/system/lib64/$lib")
-        }?.let { signals += RiskSignal("hooking.inline_hook_library:$it", highRisk = false) }
+        }?.let { signals += RiskSignal("hooking.inline_hook_library:$it", RiskLevel.MEDIUM) }
         // Classes that exist in this process only when an Xposed-family framework loaded them.
         Signatures.xposedClasses.firstOrNull(classLoadable)?.let {
             signals += RiskSignal("hooking.xposed_class:$it", highRisk = true)

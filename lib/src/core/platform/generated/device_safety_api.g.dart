@@ -97,7 +97,7 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
-enum SignalLevelMsg { low, high }
+enum SignalLevelMsg { low, high, medium }
 
 enum OverlayModeMsg { none, blur, color, image }
 

@@ -144,8 +144,8 @@ class ModernRootTest {
                 "root.mount_marker:/system/bin" to true,
                 "root.mount_marker:/vendor/bin" to true,
                 "root.mount_marker:/product" to true,
-                "root.system_rw:/system" to true,
                 // Stock OEM ROMs do these too: reported, but low risk.
+                "root.system_rw:/system" to false,
                 "root.system_rw_partition:/system_ext" to false,
                 "root.system_overlay:/system/xbin" to false,
             ),
@@ -200,6 +200,9 @@ class ModernRootTest {
             // Samsung: carrier partitions
             "/dev/block/dm-13 /prism ext4 ro,seclabel 0 0",
             "/dev/block/dm-14 /optics ext4 ro,seclabel 0 0",
+            // Older or unusual stock ROMs with a read-write root or system partition
+            "/dev/root / ext4 rw,seclabel,relatime 0 0",
+            "/dev/block/dm-0 /system ext4 rw,seclabel 0 0",
             "overlay /system/carrier overlay ro,lowerdir=/prism/carrier:/system/carrier 0 0",
         )
         val signals = MountChecker.signals(oemLines)

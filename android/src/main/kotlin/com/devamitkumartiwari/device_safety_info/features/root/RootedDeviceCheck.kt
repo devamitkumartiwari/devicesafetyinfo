@@ -14,8 +14,9 @@ import com.devamitkumartiwari.device_safety_info.core.RiskReport
  *  - Systemless-root mounts and read-write system partitions — [MountChecker].
  *  - Installed root-manager and root-cloaking apps — [RootPackagesChecker] (needs a context).
  *
- * The Dart policy decides what counts as "rooted"; under the standard policy only high-risk
- * signals do, so low-risk ones (a stock `busybox`, an unlocked bootloader) never block users.
+ * The Dart policy decides what counts as "rooted": under the default (light) policy only
+ * high-risk signals do; standard adds medium ones (an executable `su`, a read-write `/system`);
+ * only strict counts low ones (a stock `busybox`, an unlocked bootloader).
  */
 object RootedDeviceCheck {
 

@@ -21,7 +21,7 @@ import 'package:pigeon/pigeon.dart';
 // ---------------------------------------------------------------------------
 // Shared messages
 // ---------------------------------------------------------------------------
-enum SignalLevelMsg { low, high }
+enum SignalLevelMsg { low, high, medium }
 
 /// One indicator. `id` is `<check>.<signal>` optionally followed by `:<detail>`, e.g.
 /// `root.su_executable:/system/xbin/su`.

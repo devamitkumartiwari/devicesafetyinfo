@@ -3,6 +3,7 @@ package com.devamitkumartiwari.device_safety_info.features.environment
 import android.content.Context
 import android.os.Build
 import android.os.UserManager
+import com.devamitkumartiwari.device_safety_info.core.RiskLevel
 import com.devamitkumartiwari.device_safety_info.core.RiskReport
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 import com.devamitkumartiwari.device_safety_info.features.malware.MalwarePackageDetector
@@ -46,8 +47,8 @@ object CloneDetector {
                 Triple(it.groupValues[1].toIntOrNull() ?: 0, it.groupValues[2], it.groupValues[3])
             }
             // A layout we don't recognise (an OEM storage scheme, a new Android version) isn't
-            // proof of a container, so it's only low risk.
-            ?: return listOf(RiskSignal("clone.virtual_container:unknown_path", highRisk = false))
+            // proof of a container, so it's medium, not high.
+            ?: return listOf(RiskSignal("clone.virtual_container:unknown_path", RiskLevel.MEDIUM))
         val signals = mutableListOf<RiskSignal>()
         if (host != ownPackage || rest.isNotEmpty()) {
             signals += RiskSignal("clone.virtual_container:$host", highRisk = true)

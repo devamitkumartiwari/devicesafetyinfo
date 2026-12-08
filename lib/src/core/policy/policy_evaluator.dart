@@ -11,8 +11,9 @@ import '../result/risk_signal.dart';
 /// * [RiskPolicy.off] → [CheckStatus.skipped], never detected.
 /// * Signal levels are first replaced by `config.signalOverrides[signal.key]`; signals that end
 ///   up at [RiskLevel.none] are dropped, and duplicate ids keep their highest level.
-/// * [CheckStatus.completed]: [RiskPolicy.standard] detects [RiskLevel.high];
-///   [RiskPolicy.strict] detects any remaining signal.
+/// * [CheckStatus.completed]: [RiskPolicy.light] detects [RiskLevel.high];
+///   [RiskPolicy.standard] detects [RiskLevel.medium] and above; [RiskPolicy.strict] detects
+///   any remaining signal.
 /// * [CheckStatus.error] / [CheckStatus.timedOut]: detected only under [FailMode.closed].
 /// * [CheckStatus.unsupported] / [CheckStatus.skipped]: never detected.
 final class PolicyEvaluator {
@@ -50,6 +51,7 @@ final class PolicyEvaluator {
     final detected = switch (status) {
       CheckStatus.completed => switch (policy) {
         RiskPolicy.strict => level != RiskLevel.none,
+        RiskPolicy.standard => level.index >= RiskLevel.medium.index,
         _ => level == RiskLevel.high,
       },
       CheckStatus.error ||

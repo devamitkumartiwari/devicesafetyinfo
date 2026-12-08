@@ -42,10 +42,10 @@ class ResultView extends StatelessWidget {
         colors.error,
         'Could not check (${r.status.name})',
       ),
-      CheckResult(level: RiskLevel.low) => (
+      CheckResult(level: RiskLevel.low || RiskLevel.medium) => (
         Icons.info_outline,
         colors.primary,
-        'Not detected (only weak signs found)',
+        'Not detected (only ${r.level.name} signs found)',
       ),
       _ => (Icons.verified_user, colors.primary, 'Not detected'),
     };
@@ -81,9 +81,7 @@ class ResultView extends StatelessWidget {
               for (final s in r.signals)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '• ${s.id}  (${s.level == RiskLevel.high ? 'high' : 'low'} risk)',
-                  ),
+                  child: Text('• ${s.id}  (${s.level.name} risk)'),
                 ),
             ],
             if (r.error != null) ...[

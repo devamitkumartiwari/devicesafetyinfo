@@ -187,6 +187,7 @@ private func nilOrValue<T>(_ value: Any?) -> T? {
 enum SignalLevelMsg: Int, CaseIterable {
   case low = 0
   case high = 1
+  case medium = 2
 }
 
 enum OverlayModeMsg: Int, CaseIterable {

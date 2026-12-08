@@ -29,3 +29,6 @@ example/test_driver/
 /CONTRIBUTING.md
 # Throwaway TLS key for the local pinning test server (test-only, not a secret)
 test/fixtures/pinning/localhost.key
+# Separate packages (the analyzer plugin) and the Dart sample server
+/packages/
+example/server_dart/

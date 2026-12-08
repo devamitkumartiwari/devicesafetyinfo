@@ -7,8 +7,9 @@ description: >-
   cloning, MITM certificates, keyboards), the threat stream, screenshot,
   clipboard and secure-input protection, certificate pinning, hardware-bound
   keys, biometric-approved actions, and Play Integrity / App Attest tokens
-  verified on a server. Use when adding device security checks to a Flutter app
-  or migrating from 1.x.
+  verified on a server, and app config from plain or encrypted .env files
+  (package:device_safety_info/env.dart). Use when adding device security checks
+  or app config / secrets to a Flutter app, or migrating from 1.x.
 ---
 
 # device_safety_info
@@ -19,10 +20,10 @@ Dart 3.14+; iOS builds with Swift Package Manager only.
 
 ## Set up
 
-1. Add `device_safety_info: ^2.1.1` to `dependencies`.
+1. Add `device_safety_info: ^2.2.0` to `dependencies`.
 2. In `main()`, after `WidgetsFlutterBinding.ensureInitialized()`, call
    `DeviceSafety.initialize(DeviceSafetyConfig(...))`. It is optional; the
-   defaults are the standard policy, fail open, a 30 s cache and a 5 s timeout.
+   defaults are the light policy, fail open, a 30 s cache and a 5 s timeout.
 3. Add Android permissions only for features the app uses (see the package
    README): `READ_PHONE_STATE` for SIM call detection, `<queries>` entries for
    malware packages, `INTERNET` for the version check and pinned requests.
@@ -31,10 +32,13 @@ Dart 3.14+; iOS builds with Swift Package Manager only.
 
 ## Choose policies
 
-- Signals are `high` (clear evidence) or `low` (weak evidence that normal
-  devices also show).
-- `RiskPolicy.standard` detects high signals, `.strict` detects any signal,
-  `.off` skips the check. Set `defaultPolicy` and per-check `policies`.
+- Signals are `high` (clear evidence only an attack tool or emulator leaves),
+  `medium` (meaningful, but some genuine phones show it) or `low` (weak
+  evidence that normal devices also show).
+- `RiskPolicy.light` (default) detects high signals, `.standard` detects
+  medium and high, `.strict` detects any signal, `.off` skips the check. Set
+  `defaultPolicy` and per-check `policies`. Prefer `light` for apps where
+  blocking a genuine user is costly.
 - `signalOverrides` change one signal's level by id (the part before `:`),
   e.g. `{'vpn.active': RiskLevel.high}` or `{'emulator.generic_build':
   RiskLevel.none}`.
@@ -96,6 +100,23 @@ once and `approve(alias, nonce + payload, title:, reason:)` per action; verify
 the DER ECDSA/SHA-256 signature on the server. On
 `BiometricException(enrollmentChanged)`, re-verify the user before enrolling
 again.
+
+## App config (env)
+
+Import `package:device_safety_info/env.dart` (it is not exported from the main library).
+
+- Plain: list `config.env` under `flutter: assets`. Secure: add
+  `hooks: user_defines: device_safety_info: secure_env: file: secrets/app.env` to the
+  app's pubspec, and don't also list that file as an asset.
+- `await AppEnv.init();`, then `AppEnv.string/integer/decimal/boolean/uri/enumOf/json`
+  with `fallback:`. Secret keys go through `await AppEnv.secret(key)`, which returns a
+  `SecretValue`: call `use((bytes) => ...)`, then `dispose()`. Never log or `unsafeString()` it.
+- Pick a level per key in `env.schema.yaml`: L1 public; L2 `secret: true`; L3
+  `level: L3` plus `remote:` and `RemoteKeyConfig`; L4 `level: L4` stays on the server, and
+  the app calls `AppEnv.call(route, ...)`. Recommend L4 for payment or admin secrets.
+- Tests: `AppEnv.forTesting({...})` or `SecureEnv.forTesting(...)`.
+- Run `dart run device_safety_info:env doctor` for setup problems, and `env audit <apk|ipa>`
+  before release.
 
 ## Test
 

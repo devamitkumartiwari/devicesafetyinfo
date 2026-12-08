@@ -68,4 +68,30 @@ app.MapPost("/ios/devicecheck/query", async (DeviceCheckRequest req, DeviceCheck
 app.MapPost("/ios/devicecheck/update", async (DeviceCheckUpdateRequest req, DeviceCheckClient client) =>
     Results.Ok(await client.UpdateTwoBitsAsync(req.Token, req.Bit0, req.Bit1)));
 
+// 3. Secure env (device_safety_info/env_server.dart): the env key server issues its own nonces
+//    and binds them into requestHash, then asks this endpoint whether the token is genuine.
+//    Service-to-service only: callers must send the shared X-Env-Verify-Key header.
+app.MapPost("/env/verify", async (EnvVerifyRequest req, HttpContext http,
+    Microsoft.Extensions.Options.IOptions<IntegrityOptions> options,
+    PlayIntegrityVerifier play, AppAttestVerifier appAttest) =>
+{
+    var expected = options.Value.EnvVerifyKey;
+    var given = http.Request.Headers["X-Env-Verify-Key"].ToString();
+    if (string.IsNullOrEmpty(expected) ||
+        !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.UTF8.GetBytes(given), System.Text.Encoding.UTF8.GetBytes(expected)))
+        return Results.Unauthorized();
+
+    var result = req.Platform switch
+    {
+        "android" => await play.VerifyAsync(req.Token, req.RequestHash),
+        "ios-attestation" when req.KeyId is not null =>
+            appAttest.VerifyAttestation(req.KeyId, req.Token, req.RequestHash),
+        "ios-assertion" when req.KeyId is not null =>
+            appAttest.VerifyAssertion(req.KeyId, req.Token, req.RequestHash),
+        _ => VerificationResult.Fail("unsupported platform"),
+    };
+    return result.Ok ? Results.Ok(result) : Results.Json(result, statusCode: StatusCodes.Status403Forbidden);
+});
+
 app.Run();

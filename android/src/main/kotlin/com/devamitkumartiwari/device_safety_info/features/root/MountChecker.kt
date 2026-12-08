@@ -1,5 +1,6 @@
 package com.devamitkumartiwari.device_safety_info.features.root
 
+import com.devamitkumartiwari.device_safety_info.core.RiskLevel
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 import com.devamitkumartiwari.device_safety_info.generated.Signatures
 import java.io.File
@@ -7,11 +8,12 @@ import java.io.File
 /**
  * Looks for systemless-root mounts in this process's mount namespace (`/proc/self/mounts`).
  *
- * High risk, only what root tools do:
- *  - a mount whose source is Magisk, KernelSU or APatch, or whose options point into
- *    `/data/adb` (module overlays) or `/debug_ramdisk` (`root.mount_marker`);
- *  - `/` or `/system` mounted read-write (`root.system_rw`). An app can't write there even on a
- *    rooted device, but a root tool remounting the partition read-write shows up here.
+ * High risk, only what root tools do: a mount whose source is Magisk, KernelSU or APatch, or
+ * whose options point into `/data/adb` (module overlays) or `/debug_ramdisk`
+ * (`root.mount_marker`).
+ *
+ * Medium: `/` or `/system` mounted read-write (`root.system_rw`). Root tools remount it this
+ * way, but some older or unusual stock ROMs ship it.
  *
  * Low risk, because stock OEM ROMs do it too:
  *  - another system partition (`/vendor`, `/product`, `/system_ext`, `/odm`) mounted
@@ -51,7 +53,7 @@ object MountChecker {
             }
             val rw = options.split(',').first() == "rw"
             if (rw && fs in diskFs && point in rootPoints) {
-                found += RiskSignal("root.system_rw:$point", highRisk = true)
+                found += RiskSignal("root.system_rw:$point", RiskLevel.MEDIUM)
                 continue
             }
             if (rw && fs in diskFs && point in protectedPoints) {

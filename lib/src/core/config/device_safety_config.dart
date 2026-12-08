@@ -14,9 +14,9 @@ typedef DeviceSafetyLogger = void Function(
 /// at any time, which also clears cached results.
 final class DeviceSafetyConfig {
   /// Creates a configuration. Every argument is optional; the defaults are
-  /// [RiskPolicy.standard], [FailMode.open], a 30-second cache and a 5-second timeout.
+  /// [RiskPolicy.light], [FailMode.open], a 30-second cache and a 5-second timeout.
   DeviceSafetyConfig({
-    this.defaultPolicy = RiskPolicy.standard,
+    this.defaultPolicy = RiskPolicy.light,
     Map<CheckType, RiskPolicy> policies = const {},
     Map<String, RiskLevel> signalOverrides = const {},
     this.failMode = FailMode.open,
@@ -55,7 +55,7 @@ final class DeviceSafetyConfig {
   final Map<CheckType, RiskPolicy> policies;
 
   /// Changes the level of specific signals, keyed by signal id (the part before any `:`).
-  /// For example `{'vpn.active': .high}` makes an active VPN count under the standard policy,
+  /// For example `{'vpn.active': .high}` makes an active VPN count under every policy,
   /// and `{'emulator.generic_build': .none}` ignores that signal entirely.
   final Map<String, RiskLevel> signalOverrides;
 

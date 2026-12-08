@@ -1,5 +1,6 @@
 package com.devamitkumartiwari.device_safety_info
 
+import com.devamitkumartiwari.device_safety_info.core.RiskLevel
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 import com.devamitkumartiwari.device_safety_info.features.emulator.RealDeviceCheck
 import com.devamitkumartiwari.device_safety_info.features.hooking.MemoryMapsScanner
@@ -55,7 +56,7 @@ class SystemPropsCheckerTest {
 class RootFilesCheckerTest {
 
     @Test
-    fun suIsLowRiskEvenWhenExecutable() {
+    fun suIsMediumWhenExecutableAndLowOtherwise() {
         // Engineering, carrier and budget OEM ROMs ship su; the app can't tell if it grants root.
         val present = setOf("/system/xbin/su", "/sbin/su")
         val s = RootFilesChecker.signals(
@@ -64,7 +65,7 @@ class RootFilesCheckerTest {
         )
         assertEquals(
             listOf(
-                RiskSignal("root.su_executable:/system/xbin/su", false),
+                RiskSignal("root.su_executable:/system/xbin/su", RiskLevel.MEDIUM),
                 RiskSignal("root.su_present:/sbin/su", false),
             ),
             s,
@@ -132,13 +133,13 @@ class RealDeviceCheckTest {
     }
 
     @Test
-    fun genericFingerprintAloneIsLowRisk() {
+    fun genericFingerprintAloneIsMedium() {
         // Some budget AOSP phones and GSI ROMs report a generic fingerprint.
         val r = RealDeviceCheck.evaluate(
             "mt6765",
             pixel + ("fingerprint" to "generic/gsi_arm64/generic_arm64:14/UP1A/1:user/release-keys"),
         ) { null }
-        assertEquals(listOf(RiskSignal("emulator.generic_build:fingerprint", false)), r.signals)
+        assertEquals(listOf(RiskSignal("emulator.generic_fingerprint", RiskLevel.MEDIUM)), r.signals)
     }
 
     @Test

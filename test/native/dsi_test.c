@@ -72,8 +72,9 @@ static void test_mounts(void) {
   // Module overlay options.
   EXPECT(dsi_mount_line_suspicious(
       "overlay /product overlay ro,lowerdir=/data/adb/modules/m/product:/product 0 0"));
-  // Read-write system partition.
-  EXPECT(dsi_mount_line_suspicious("/dev/block/dm-0 /system ext4 rw,seclabel 0 0"));
+  // Read-write system partition: some older or unusual stock ROMs, so not high risk.
+  EXPECT(!dsi_mount_line_suspicious("/dev/block/dm-0 /system ext4 rw,seclabel 0 0"));
+  EXPECT(!dsi_mount_line_suspicious("/dev/root / ext4 rw,seclabel,relatime 0 0"));
   // Stock OEM ROMs: partitions layered onto system folders, read-write vendor/product.
   EXPECT(!dsi_mount_line_suspicious("tmpfs /system/xbin tmpfs rw,seclabel 0 0"));
   EXPECT(!dsi_mount_line_suspicious(

@@ -200,7 +200,8 @@ class FlutterError (
 
 enum class SignalLevelMsg(val raw: Int) {
   LOW(0),
-  HIGH(1);
+  HIGH(1),
+  MEDIUM(2);
 
   companion object {
     private val pigeonValues = values()

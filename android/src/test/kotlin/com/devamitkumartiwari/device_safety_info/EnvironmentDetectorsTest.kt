@@ -1,5 +1,6 @@
 package com.devamitkumartiwari.device_safety_info
 
+import com.devamitkumartiwari.device_safety_info.core.RiskLevel
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 import com.devamitkumartiwari.device_safety_info.features.environment.CloneDetector
 import com.devamitkumartiwari.device_safety_info.features.environment.KeyboardDetector
@@ -42,9 +43,9 @@ class CloneDetectorTest {
     }
 
     @Test
-    fun unknownLayoutIsReportedButLowRisk() {
+    fun unknownLayoutIsMediumNotHigh() {
         val s = CloneDetector.classify("/storage/emulated/0/virtual/$own", own)
-        assertEquals(listOf(RiskSignal("clone.virtual_container:unknown_path", false)), s)
+        assertEquals(listOf(RiskSignal("clone.virtual_container:unknown_path", RiskLevel.MEDIUM)), s)
     }
 }
 

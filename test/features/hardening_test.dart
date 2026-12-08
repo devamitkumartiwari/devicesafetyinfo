@@ -113,7 +113,11 @@ void main() {
       _ => throw StateError('no report-based API for $type'),
     };
 
-    for (final policy in [RiskPolicy.standard, RiskPolicy.strict]) {
+    for (final policy in [
+      RiskPolicy.light,
+      RiskPolicy.standard,
+      RiskPolicy.strict,
+    ]) {
       for (final type in setters.keys) {
         test('${type.name} (${policy.name})', () async {
           final msg = report([high('${type.id}.a'), low('${type.id}.b:x')]);

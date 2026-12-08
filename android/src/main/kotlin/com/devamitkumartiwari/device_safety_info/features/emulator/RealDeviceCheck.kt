@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.os.Build
 import android.telephony.TelephonyManager
+import com.devamitkumartiwari.device_safety_info.core.RiskLevel
 import com.devamitkumartiwari.device_safety_info.core.RiskReport
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 import com.devamitkumartiwari.device_safety_info.core.SystemProps
@@ -21,13 +22,14 @@ import java.io.File
  *    (Genymotion, BlueStacks, Nox, MEmu, LDPlayer, ttVM), emulator product or model names
  *    (including Cuttlefish, Windows Subsystem for Android and Waydroid), the classic `generic`
  *    brand **and** `generic` device pair, or a `generic` fingerprint next to any of these.
- *  - **Low-risk**: hints that also fit some real devices. `unknown`, `generic` or `nox` inside a
- *    single build field (a `generic` fingerprint alone, as on some AOSP phones and GSI ROMs),
- *    `qemu.hw.mainkeys` (many ROMs set it for the navigation bar), a QEMU malloc-debug library
- *    old phones ship, an x86-only CPU (Chromebooks, a few Intel tablets), no motion sensors (TV
- *    boxes), or a mobile network literally named "Android".
+ *  - **Medium**: hints that point to an emulator but also fit some real devices. A `generic`
+ *    fingerprint alone (some AOSP phones and GSI ROMs), `qemu.hw.mainkeys` (many ROMs set it for
+ *    the navigation bar), a QEMU malloc-debug library old phones ship, an x86-only CPU
+ *    (Chromebooks, a few Intel tablets).
+ *  - **Low-risk**: `unknown`, `generic` or `nox` inside another build field, no motion sensors
+ *    (TV boxes), or a mobile network literally named "Android".
  *
- * Only high-risk signals mean "emulator" under the standard policy.
+ * Under the default (light) policy only high-risk signals mean "emulator"; standard adds medium.
  */
 object RealDeviceCheck {
 
@@ -82,19 +84,19 @@ object RealDeviceCheck {
         Signatures.emulatorProps.firstOrNull { property(it) != null }?.let {
             signals += RiskSignal("emulator.qemu_prop:$it", highRisk = true)
         }
-        // --- Low-risk: emulator properties real ROMs also set (qemu.hw.mainkeys controls the
+        // --- Medium: emulator properties real ROMs also set (qemu.hw.mainkeys controls the
         // navigation bar on many phones)
         Signatures.weakEmulatorProps.firstOrNull { property(it) != null }?.let {
-            signals += RiskSignal("emulator.qemu_prop_weak:$it", highRisk = false)
+            signals += RiskSignal("emulator.qemu_prop_weak:$it", RiskLevel.MEDIUM)
         }
 
         // --- High-risk: QEMU pipes and vendor emulator files
         Signatures.emulatorFiles.firstOrNull(exists)?.let {
             signals += RiskSignal("emulator.file:$it", highRisk = true)
         }
-        // --- Low-risk: emulator files that old real phones also ship (Android 6 and lower)
+        // --- Medium: emulator files that old real phones also ship (Android 6 and lower)
         Signatures.weakEmulatorFiles.firstOrNull(exists)?.let {
-            signals += RiskSignal("emulator.file_weak:$it", highRisk = false)
+            signals += RiskSignal("emulator.file_weak:$it", RiskLevel.MEDIUM)
         }
 
         val fields = buildFields.mapValues { it.value.lowercase() }
@@ -115,25 +117,29 @@ object RealDeviceCheck {
             highFields += "brand"
             highFields += "device"
         }
-        // Some budget AOSP phones and GSI ROMs also report a "generic..." fingerprint, so it only
-        // counts as high risk next to other emulator evidence. On its own it falls through to the
-        // low-risk weak-word check below (emulator.generic_build:fingerprint).
-        if (fields["fingerprint"].orEmpty().startsWith("generic") && signals.any { it.highRisk }) {
-            signals += RiskSignal("emulator.generic_fingerprint", highRisk = true)
+        // Some budget AOSP phones and GSI ROMs also report a "generic..." fingerprint, so it's
+        // high only next to other emulator evidence and medium on its own.
+        if (fields["fingerprint"].orEmpty().startsWith("generic")) {
+            val corroborated = signals.any { it.highRisk }
+            signals += RiskSignal(
+                "emulator.generic_fingerprint",
+                if (corroborated) RiskLevel.HIGH else RiskLevel.MEDIUM,
+            )
             highFields += "fingerprint"
         }
 
-        // --- Low-risk: weak words in a field not already reported as high-risk
+        // --- Low-risk: weak words in a field not already reported above
         for ((name, value) in fields) {
             if (name !in highFields && Signatures.emulatorWeakWords.any { value.contains(it) }) {
                 signals += RiskSignal("emulator.generic_build:$name", highRisk = false)
             }
         }
 
-        // --- Low-risk: device-shape hints
+        // --- Medium: an x86-only CPU (emulators, but also Chromebooks and a few Intel tablets)
         if (supportedAbis.isNotEmpty() && supportedAbis.all { it.startsWith("x86") }) {
-            signals += RiskSignal("emulator.x86_only", highRisk = false)
+            signals += RiskSignal("emulator.x86_only", RiskLevel.MEDIUM)
         }
+        // --- Low-risk: device-shape hints
         if (hasMotionSensors == false) {
             signals += RiskSignal("emulator.no_motion_sensors", highRisk = false)
         }

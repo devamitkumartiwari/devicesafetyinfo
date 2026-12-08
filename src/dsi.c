@@ -12,6 +12,12 @@
 
 #include "dsi_signatures.g.h"
 
+// With secure env, the checks are part of the code whose hash is bound into the env key, so
+// patching them to report "clean" makes the config undecryptable.
+#ifdef DSI_ENV_CODE
+#include "dsi_env_section.h"
+#endif
+
 // ---------------------------------------------------------------------------------------------
 // Encoded string lists (all platforms)
 // ---------------------------------------------------------------------------------------------
@@ -209,20 +215,11 @@ static int dsi_field(const char** s, char* out, size_t cap) {
   return 1;
 }
 
-static int dsi_in_list(const dsi_sig_t* sig, const char* value, int prefix) {
-  dsi_sig_iter it = {sig, 0};
-  char entry[256];
-  while (dsi_sig_next(&it, entry, sizeof(entry))) {
-    size_t n = strlen(entry);
-    if (prefix ? strncmp(value, entry, n) == 0 : strcmp(value, entry) == 0) return 1;
-  }
-  return 0;
-}
-
 // A /proc/mounts line showing systemless root: the high-risk part of MountChecker.kt. Only
-// what root tools do counts here. OEM partitions overlaid onto system folders (Xiaomi mi_ext,
-// Oppo my_*, ...) and read-write vendor/product partitions occur on stock ROMs, so they are
-// left to the low-risk Kotlin signals.
+// what root tools do counts here: a Magisk/KernelSU/APatch mount source, or options pointing
+// into /data/adb or /debug_ramdisk. OEM partitions overlaid onto system folders (Xiaomi mi_ext,
+// Oppo my_*, ...) and read-write system partitions occur on stock ROMs, so they are left to the
+// low-risk Kotlin signals.
 static int dsi_mount_line_suspicious(const char* line) {
   char source[512], point[512], fs[64], opts[2048];
   const char* p = line;
@@ -236,11 +233,6 @@ static int dsi_mount_line_suspicious(const char* line) {
     if (dsi_streq_nocase(source, entry)) return 1;
   }
   if (dsi_sig_any_in(&DSI_SIG_MOUNT_OPTION_MARKERS, opts)) return 1;
-
-  int disk_fs = !strcmp(fs, "ext4") || !strcmp(fs, "erofs") || !strcmp(fs, "f2fs") ||
-                !strcmp(fs, "squashfs") || !strcmp(fs, "overlay");
-  int rw = strncmp(opts, "rw", 2) == 0 && (opts[2] == ',' || opts[2] == 0);
-  if (disk_fs && rw && dsi_in_list(&DSI_SIG_ROOT_MOUNT_POINTS, point, 0)) return 1;
   return 0;
 }
 

@@ -1,27 +1,35 @@
 ## 2.2.0
 
-### New
+### New: detection tiers
 
-* Detection tiers for every check: `RiskPolicy.light` (high only), `standard` (medium + high),
-  `strict` (any). Adds `RiskLevel.medium` and `CheckResult.medium`.
-* Medium signals: executable `su`, read-write `/` or `/system`, SELinux off, debuggable release,
-  LineageOS root, one-click root apps, `generic` fingerprint alone, x86-only CPU,
-  `qemu.hw.mainkeys`, old QEMU library, ShadowHook in a system folder, unknown app data folder,
-  Play Protect off.
-* App config (`package:device_safety_info/env.dart`):
-  * Plain `config.env` or secure (encrypted into the app at build time); same code for both.
-  * Typed getters, profiles, schema, security levels L1–L4.
-  * Secure mode: tamper checks before every read, wipeable `SecretValue`, biometric keys,
-    Kotlin/Swift access.
-  * Server tier (`env_server.dart`): attested key release, signed refresh, L4 vault proxy.
-  * CLI: `dart run device_safety_info:env` (`init`, `doctor`, `gen`, `audit`, `scan`, `seal`, ...).
-  * Lint rules: `packages/device_safety_info_lints`.
+Choose how strict each check is:
 
-### Behavior changes
+* `light` (new default): only strong signs, such as a root tool, Frida or an emulator.
+  Genuine phones are not blocked.
+* `standard`: also medium signs, such as an `su` file, a writable `/system`, SELinux off or an
+  x86-only CPU. This is stronger, but it may block some budget phones.
+* `strict`: any sign, even weak ones. This is the most secure; expect some normal phones to be
+  blocked.
 
-* Default policy is now `light` (same as 2.1.1 `standard`, except read-write `/system`).
-* `standard` now includes medium signals. Use `light` for the 2.1.x behavior.
-* Read-write `/` or `/system` (`root.system_rw`) is now medium, not high.
+New: `RiskLevel.medium` and `CheckResult.medium`.
+
+### New: app config (env)
+
+Read config values by key with `import 'package:device_safety_info/env.dart'`.
+
+* **Plain mode:** reads a `config.env` file from your assets.
+* **Secure mode:** your env file is encrypted into the app at build time, so it can't be read
+  from the APK or IPA. Turn it on in `pubspec.yaml` (`secure_env:`). Your code stays the same.
+* **Easy reading:** `AppEnv.string('API_URL')`, plus `integer`, `boolean`, `uri` and more,
+  with fallbacks.
+* **Secrets:** `await AppEnv.secret('KEY')` gives a value you can wipe from memory, optionally
+  after Face ID or a fingerprint.
+* **Protection:** values are not decrypted on a hooked or debugged device.
+* **Security levels L1–L4:** from public values (L1) to secrets that stay on your server (L4).
+* **Server support** (`env_server.dart`): release keys only to genuine apps, and update values
+  without an app release.
+* **Tools:** `dart run device_safety_info:env init`, `doctor` and `audit` (checks a build for
+  readable secrets).
 
 ## 2.1.1
 

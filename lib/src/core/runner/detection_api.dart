@@ -6,7 +6,7 @@ import 'check_runner.dart';
 /// they all behave the same way: cached, deduplicated, time-limited, policy-applied, and never
 /// throwing.
 base class DetectionApi {
-  /// Creates the API for [type], loading raw reports with [load].
+  /// Creates the API for [type], loading raw reports with the given loader.
   DetectionApi(this.type, this._runner, this._load);
 
   /// Which check this is.

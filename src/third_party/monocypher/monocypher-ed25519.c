@@ -61,10 +61,8 @@ namespace MONOCYPHER_CPP_NAMESPACE {
 /// Utilities ///
 /////////////////
 #define FOR(i, min, max)     for (size_t i = min; i < max; i++)
-#define COPY(dst, src, size) FOR(_i_, 0, size) (dst)[_i_] = (src)[_i_]
 #define ZERO(buf, size)      FOR(_i_, 0, size) (buf)[_i_] = 0
 #define WIPE_CTX(ctx)        crypto_wipe(ctx   , sizeof(*(ctx)))
-#define WIPE_BUFFER(buffer)  crypto_wipe(buffer, sizeof(buffer))
 #define MIN(a, b)            ((a) <= (b) ? (a) : (b))
 typedef uint8_t u8;
 typedef uint64_t u64;
@@ -301,128 +299,17 @@ void crypto_sha512_final(crypto_sha512_ctx *ctx, u8 hash[64])
 	WIPE_CTX(ctx);
 }
 
-void crypto_sha512(u8 hash[64], const u8 *message, size_t message_size)
-{
-	crypto_sha512_ctx ctx;
-	crypto_sha512_init  (&ctx);
-	crypto_sha512_update(&ctx, message, message_size);
-	crypto_sha512_final (&ctx, hash);
-}
-
 ////////////////////
 /// HMAC SHA 512 ///
 ////////////////////
-void crypto_sha512_hmac_init(crypto_sha512_hmac_ctx *ctx,
-                             const u8 *key, size_t key_size)
-{
-	// hash key if it is too long
-	if (key_size > 128) {
-		crypto_sha512(ctx->key, key, key_size);
-		key      = ctx->key;
-		key_size = 64;
-	}
-	// Compute inner key: padded key XOR 0x36
-	FOR (i, 0, key_size)   { ctx->key[i] = key[i] ^ 0x36; }
-	FOR (i, key_size, 128) { ctx->key[i] =          0x36; }
-	// Start computing inner hash
-	crypto_sha512_init  (&ctx->ctx);
-	crypto_sha512_update(&ctx->ctx, ctx->key, 128);
-}
-
-void crypto_sha512_hmac_update(crypto_sha512_hmac_ctx *ctx,
-                               const u8 *message, size_t message_size)
-{
-	crypto_sha512_update(&ctx->ctx, message, message_size);
-}
-
-void crypto_sha512_hmac_final(crypto_sha512_hmac_ctx *ctx, u8 hmac[64])
-{
-	// Finish computing inner hash
-	crypto_sha512_final(&ctx->ctx, hmac);
-	// Compute outer key: padded key XOR 0x5c
-	FOR (i, 0, 128) {
-		ctx->key[i] ^= 0x36 ^ 0x5c;
-	}
-	// Compute outer hash
-	crypto_sha512_init  (&ctx->ctx);
-	crypto_sha512_update(&ctx->ctx, ctx->key , 128);
-	crypto_sha512_update(&ctx->ctx, hmac, 64);
-	crypto_sha512_final (&ctx->ctx, hmac); // outer hash
-	WIPE_CTX(ctx);
-}
-
-void crypto_sha512_hmac(u8 hmac[64], const u8 *key, size_t key_size,
-                        const u8 *message, size_t message_size)
-{
-	crypto_sha512_hmac_ctx ctx;
-	crypto_sha512_hmac_init  (&ctx, key, key_size);
-	crypto_sha512_hmac_update(&ctx, message, message_size);
-	crypto_sha512_hmac_final (&ctx, hmac);
-}
 
 ////////////////////
 /// HKDF SHA 512 ///
 ////////////////////
-void crypto_sha512_hkdf_expand(u8       *okm,  size_t okm_size,
-                               const u8 *prk,  size_t prk_size,
-                               const u8 *info, size_t info_size)
-{
-	int not_first = 0;
-	u8 ctr = 1;
-	u8 blk[64];
-
-	while (okm_size > 0) {
-		size_t out_size = MIN(okm_size, sizeof(blk));
-
-		crypto_sha512_hmac_ctx ctx;
-		crypto_sha512_hmac_init(&ctx, prk , prk_size);
-		if (not_first) {
-			// For some reason HKDF uses some kind of CBC mode.
-			// For some reason CTR mode alone wasn't enough.
-			// Like what, they didn't trust HMAC in 2010?  Really??
-			crypto_sha512_hmac_update(&ctx, blk , sizeof(blk));
-		}
-		crypto_sha512_hmac_update(&ctx, info, info_size);
-		crypto_sha512_hmac_update(&ctx, &ctr, 1);
-		crypto_sha512_hmac_final(&ctx, blk);
-
-		COPY(okm, blk, out_size);
-
-		not_first = 1;
-		okm      += out_size;
-		okm_size -= out_size;
-		ctr++;
-	}
-}
-
-void crypto_sha512_hkdf(u8       *okm , size_t okm_size,
-                        const u8 *ikm , size_t ikm_size,
-                        const u8 *salt, size_t salt_size,
-                        const u8 *info, size_t info_size)
-{
-	// Extract
-	u8 prk[64];
-	crypto_sha512_hmac(prk, salt, salt_size, ikm, ikm_size);
-
-	// Expand
-	crypto_sha512_hkdf_expand(okm, okm_size, prk, sizeof(prk), info, info_size);
-}
 
 ///////////////
 /// Ed25519 ///
 ///////////////
-void crypto_ed25519_key_pair(u8 secret_key[64], u8 public_key[32], u8 seed[32])
-{
-	u8 a[64];
-	COPY(a, seed, 32);                      // a[ 0..31]  = seed
-	crypto_wipe(seed, 32);
-	COPY(secret_key, a, 32);                // secret key = seed
-	crypto_sha512(a, a, 32);                // a[ 0..31]  = scalar
-	crypto_eddsa_trim_scalar(a, a);         // a[ 0..31]  = trimmed scalar
-	crypto_eddsa_scalarbase(public_key, a); // public key = [trimmed scalar]B
-	COPY(secret_key + 32, public_key, 32);  // secret key includes public half
-	WIPE_BUFFER(a);
-}
 
 static void hash_reduce(u8 h[32],
                         const u8 *a, size_t a_size,
@@ -441,34 +328,6 @@ static void hash_reduce(u8 h[32],
 	crypto_eddsa_reduce(h, hash);
 }
 
-static void ed25519_dom_sign(u8 signature [64], const u8 secret_key[32],
-                             const u8 *dom,     size_t dom_size,
-                             const u8 *message, size_t message_size)
-{
-	u8 a[64];  // secret scalar and prefix
-	u8 r[32];  // secret deterministic "random" nonce
-	u8 h[32];  // publically verifiable hash of the message (not wiped)
-	u8 R[32];  // first half of the signature (allows overlapping inputs)
-	const u8 *pk = secret_key + 32;
-
-	crypto_sha512(a, secret_key, 32);
-	crypto_eddsa_trim_scalar(a, a);
-	hash_reduce(r, dom, dom_size, a + 32, 32, message, message_size, 0, 0);
-	crypto_eddsa_scalarbase(R, r);
-	hash_reduce(h, dom, dom_size, R, 32, pk, 32, message, message_size);
-	COPY(signature, R, 32);
-	crypto_eddsa_mul_add(signature + 32, h, a, r);
-
-	WIPE_BUFFER(a);
-	WIPE_BUFFER(r);
-}
-
-void crypto_ed25519_sign(u8 signature [64], const u8 secret_key[64],
-                         const u8 *message, size_t message_size)
-{
-	ed25519_dom_sign(signature, secret_key, 0, 0, message, message_size);
-}
-
 int crypto_ed25519_check(const u8 signature[64], const u8 public_key[32],
                          const u8 *msg, size_t msg_size)
 {
@@ -476,24 +335,6 @@ int crypto_ed25519_check(const u8 signature[64], const u8 public_key[32],
 	hash_reduce(h_ram, signature, 32, public_key, 32, msg, msg_size, 0, 0);
 	return crypto_eddsa_check_equation(signature, public_key, h_ram);
 }
-
-static const u8 domain[34] = "SigEd25519 no Ed25519 collisions\1";
-
-void crypto_ed25519_ph_sign(uint8_t signature[64], const uint8_t secret_key[64],
-                            const uint8_t message_hash[64])
-{
-	ed25519_dom_sign(signature, secret_key, domain, sizeof(domain),
-	                 message_hash, 64);
-}
-
-int crypto_ed25519_ph_check(const uint8_t sig[64], const uint8_t pk[32],
-                            const uint8_t msg_hash[64])
-{
-	u8 h_ram[32];
-	hash_reduce(h_ram, domain, sizeof(domain), sig, 32, pk, 32, msg_hash, 64);
-	return crypto_eddsa_check_equation(sig, pk, h_ram);
-}
-
 
 #ifdef MONOCYPHER_CPP_NAMESPACE
 }

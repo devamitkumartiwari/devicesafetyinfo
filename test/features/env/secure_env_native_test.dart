@@ -240,12 +240,12 @@ void main() {
       // same build without the hash yields a different key.
       expect(bundle.read('A'), 'value');
 
-      // Patch one byte of a function that never runs here (Argon2), re-sign, run.
+      // Patch one byte of a function that never runs here (X25519 public key), re-sign, run.
       final patched = '${dir.path}/patched';
       File(exe2).copySync(patched);
       final nm = Process.runSync('nm', [patched]).stdout as String;
       final sym = RegExp(
-        r'^([0-9a-f]+) [TS] _crypto_argon2$',
+        r'^([0-9a-f]+) [TS] _crypto_x25519_public_key$',
         multiLine: true,
       ).firstMatch(nm);
       final otool = Process.runSync('otool', ['-l', patched]).stdout as String;

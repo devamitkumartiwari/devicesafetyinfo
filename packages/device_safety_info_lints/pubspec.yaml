@@ -1,7 +1,7 @@
 name: device_safety_info_lints
 description: "Analyzer rules for device_safety_info secure env. They catch secrets that get logged, copied into strings that can't be wiped, or never disposed."
-version: 0.1.0
-repository: https://github.com/devamitkumartiwari/device_safety_info
+version: 2.2.0
+repository: https://github.com/devamitkumartiwari/devicesafetyinfo
 publish_to: none
 
 environment:

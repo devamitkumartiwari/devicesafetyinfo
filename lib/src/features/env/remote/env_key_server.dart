@@ -92,7 +92,7 @@ final class EnvKeyServer {
   /// Signs refresh bundles; `null` disables refresh.
   final EnvRefreshSigner? signer;
 
-  /// Values for a refresh request. [have] is the version the app says it has (unverified;
+  /// Values for a refresh request. `have` is the version the app says it has (unverified;
   /// the app itself refuses anything not newer). Return `null` when there is nothing newer.
   final FutureOr<EnvRefreshPayload?> Function(EnvKeyRequest request, int? have)?
   refreshPayload;
@@ -101,7 +101,7 @@ final class EnvKeyServer {
   /// the `call` action.
   final EnvVault? vault;
 
-  /// Decides whether a CI job may get a build seal (`env seal`): check its [ciToken] (e.g. a
+  /// Decides whether a CI job may get a build seal (`env seal`): check its `ciToken` (e.g. a
   /// GitHub Actions or GitLab OIDC token) here. `null` disables the `seal` action.
   final FutureOr<bool> Function(String? ciToken)? sealAuthorizer;
 

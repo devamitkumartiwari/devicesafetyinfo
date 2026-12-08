@@ -1,3 +1,11 @@
+## 2.2.1
+
+* Fix: apps using 2.2.0 failed to build because the build hook's env files were missing
+  from the package. Upgrade from 2.2.0 to 2.2.1.
+* Fix: Android release builds failed in R8 (missing `com.google.android.gms.tasks` classes)
+  when the app didn't add the optional Play Integrity library.
+* Docs: the README now says the plugin needs Android `compileSdk` 37.
+
 ## 2.2.0
 
 ### New: detection tiers

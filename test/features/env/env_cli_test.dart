@@ -94,7 +94,7 @@ name: my_app
 dependencies:
   flutter:
     sdk: flutter
-  device_safety_info: ^2.2.0
+  device_safety_info: ^2.2.1
 flutter:
   uses-material-design: true
 ''';

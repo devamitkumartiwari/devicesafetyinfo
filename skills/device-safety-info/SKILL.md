@@ -20,7 +20,7 @@ Dart 3.14+; iOS builds with Swift Package Manager only.
 
 ## Set up
 
-1. Add `device_safety_info: ^2.2.0` to `dependencies`.
+1. Add `device_safety_info: ^2.2.1` to `dependencies`.
 2. In `main()`, after `WidgetsFlutterBinding.ensureInitialized()`, call
    `DeviceSafety.initialize(DeviceSafetyConfig(...))`. It is optional; the
    defaults are the light policy, fail open, a 30 s cache and a 5 s timeout.

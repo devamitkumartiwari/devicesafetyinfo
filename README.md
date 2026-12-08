@@ -18,14 +18,14 @@ never closes or uninstalls your app.
 
 ```yaml
 dependencies:
-  device_safety_info: ^2.2.0
+  device_safety_info: ^2.2.1
 ```
 
 ```dart
 import 'package:device_safety_info/device_safety_info.dart';
 ```
 
-Needs **Flutter 3.50+**, **Android** minSdk 24, and **iOS** 16 with Swift Package Manager.
+Needs **Flutter 3.50+**, **Android** minSdk 24 and compileSdk 37, and **iOS** 16 with Swift Package Manager.
 
 ## Quick start
 

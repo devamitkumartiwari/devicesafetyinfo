@@ -7,7 +7,7 @@ android/build/
 example/build/
 pubspec.lock
 # Build outputs and tool caches (e.g. created by `flutter test`)
-build/
+/build/
 .dart_tool/
 **/.cxx/
 # Server-side verification sample (not part of the Flutter package)

@@ -31,7 +31,7 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
-build/
+/build/
 
 # This is a package (not an app) - consumers resolve their own compatible
 # versions, so the lockfile isn't committed. Anchored to the root only -

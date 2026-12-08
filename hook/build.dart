@@ -126,12 +126,18 @@ CBuilder _library(
     '-ffunction-sections',
     '-fdata-sections',
     if (os == OS.android) ...[
+      // Give each function in the env code section its own input section, so
+      // --gc-sections can drop the crypto library functions secure env doesn't call
+      // (they would otherwise all stay in the hashed section).
+      if (env) '-fseparate-named-sections',
       // Drop the local symbol table (exported dsi_* symbols stay in .dynsym), unused
       // sections, and make the GOT read-only after load.
       '-Wl,--strip-all',
       '-Wl,--gc-sections',
       '-Wl,-z,relro,-z,now',
     ],
+    // Apple's linker drops unused functions per symbol, also inside the env code section.
+    if (os == OS.iOS || os == OS.macOS) '-Wl,-dead_strip',
   ],
 );
 

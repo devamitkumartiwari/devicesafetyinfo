@@ -1,0 +1,14 @@
+name: env_server_example
+description: Sample env key server for device_safety_info's secure env (server key tier and signed refresh).
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  device_safety_info:
+    path: ../..
+
+dev_dependencies:
+  test: ^1.25.0
+  cryptography: ^2.9.0

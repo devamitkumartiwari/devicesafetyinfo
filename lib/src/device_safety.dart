@@ -10,6 +10,7 @@ import 'core/platform/device_safety_platform.dart';
 import 'core/result/check_type.dart';
 import 'core/runner/check_runner.dart';
 import 'core/threats/threat_bus.dart';
+import 'core/threats/threat_relay.dart';
 import 'features/pinning/presentation/pinning_api.dart';
 import 'features/accessibility_abuse/data/accessibility_repository_impl.dart';
 import 'features/accessibility_abuse/presentation/accessibility_api.dart';
@@ -313,6 +314,7 @@ final class DeviceSafetyClient {
     void ignore(Object _) {}
     _live
       ..add(_bus.events.listen(_threats!.add))
+      ..add(ThreatRelay.events.listen(_threats!.add))
       ..add(screen.onScreenshot.listen(null, onError: ignore))
       ..add(screen.captureChanges.listen(null, onError: ignore))
       ..add(overlayAttack.obscuredTouches.listen(null, onError: ignore))
@@ -338,7 +340,7 @@ final class DeviceSafetyClient {
 /// The package entry point.
 ///
 /// ```dart
-/// await DeviceSafety.initialize(DeviceSafetyConfig(defaultPolicy: .standard));
+/// await DeviceSafety.initialize(DeviceSafetyConfig(defaultPolicy: .light));
 /// final root = await DeviceSafety.root.check();
 /// final report = await DeviceSafety.assess();
 /// DeviceSafety.threats.listen((e) => log('threat: $e'));
@@ -356,7 +358,7 @@ abstract final class DeviceSafety {
     return client;
   }
 
-  /// Applies [config] (or the defaults: standard policy, fail open, 30 s cache, 5 s timeout).
+  /// Applies [config] (or the defaults: light policy, fail open, 30 s cache, 5 s timeout).
   /// Optional; can be called again at any time, which clears cached results.
   static Future<void> initialize([DeviceSafetyConfig? config]) async {
     instance.configure(config ?? DeviceSafetyConfig());

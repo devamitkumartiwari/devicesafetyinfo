@@ -8,8 +8,9 @@ import '../common/result_view.dart';
 ///
 /// ```dart
 /// await DeviceSafety.initialize(DeviceSafetyConfig(
-///   defaultPolicy: .standard,             // only strong evidence counts
-///   policies: {CheckType.vpn: .strict},   // any evidence counts
+///   defaultPolicy: .light,                // only clear evidence counts (default)
+///   policies: {CheckType.root: .standard, // + meaningful hints (su, rw /system)
+///              CheckType.vpn: .strict},   // any evidence counts
 ///   failModes: {CheckType.root: .closed}, // an error counts as detected
 /// ));
 /// ```
@@ -56,11 +57,13 @@ class _SettingsPageState extends State<SettingsPage> {
     return DemoScaffold(
       title: 'Policy',
       about:
-          'Each check finds "high" (strong) and "low" (weak) signs. The policy decides '
-          'what counts: standard = only high, strict = any, off = don\'t run.',
+          'Each check finds high, medium and low signs. The policy decides what counts: '
+          'light = high only (default), standard = medium and high, strict = any, '
+          'off = don\'t run.',
       code: '''await DeviceSafety.initialize(DeviceSafetyConfig(
-  defaultPolicy: .standard,             // only strong evidence counts
-  policies: {CheckType.vpn: .strict},   // any evidence counts
+  defaultPolicy: .light,                // only clear evidence counts (default)
+  policies: {CheckType.root: .standard, // + meaningful hints (su, rw /system)
+             CheckType.vpn: .strict},   // any evidence counts
   failModes: {CheckType.root: .closed}, // an error counts as detected
 ));''',
       children: [
@@ -71,6 +74,7 @@ class _SettingsPageState extends State<SettingsPage> {
             key: ValueKey('policy_${type.name}'),
             segments: const [
               ButtonSegment(value: RiskPolicy.off, label: Text('off')),
+              ButtonSegment(value: RiskPolicy.light, label: Text('light')),
               ButtonSegment(
                 value: RiskPolicy.standard,
                 label: Text('standard'),

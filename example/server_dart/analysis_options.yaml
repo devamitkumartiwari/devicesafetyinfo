@@ -1,0 +1,4 @@
+# Pure Dart: does not use the Flutter example's lint set.
+analyzer:
+  language:
+    strict-casts: true

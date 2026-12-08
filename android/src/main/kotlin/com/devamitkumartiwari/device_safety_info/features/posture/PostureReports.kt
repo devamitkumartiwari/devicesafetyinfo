@@ -3,6 +3,7 @@ package com.devamitkumartiwari.device_safety_info.features.posture
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import com.devamitkumartiwari.device_safety_info.core.RiskLevel
 import com.devamitkumartiwari.device_safety_info.core.RiskReport
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 
@@ -69,13 +70,13 @@ object PostureReports {
         )
 
     /**
-     * Setting value 1 = enabled, -1 = disabled, anything else = unknown. Low risk either way:
-     * newer Play Store versions keep the switch in their own storage, so a stale -1 can't be
-     * told apart from a real "off". Play Integrity's playProtectVerdict is the reliable source.
+     * Setting value 1 = enabled, -1 = disabled (medium), anything else = unknown (low). Never
+     * high: newer Play Store versions keep the switch in their own storage, so a stale -1 can't
+     * be told apart from a real "off". Play Integrity's playProtectVerdict is the reliable source.
      */
     fun playProtect(context: Context): RiskReport = when (PlayProtectStatusCheck.getStatus(context)) {
         1 -> RiskReport.EMPTY
-        -1 -> RiskReport(listOf(RiskSignal("play_protect.disabled", highRisk = false)))
+        -1 -> RiskReport(listOf(RiskSignal("play_protect.disabled", RiskLevel.MEDIUM)))
         else -> RiskReport(listOf(RiskSignal("play_protect.unknown", highRisk = false)))
     }
 }

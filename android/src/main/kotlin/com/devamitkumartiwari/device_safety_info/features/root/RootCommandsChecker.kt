@@ -1,5 +1,6 @@
 package com.devamitkumartiwari.device_safety_info.features.root
 
+import com.devamitkumartiwari.device_safety_info.core.RiskLevel
 import com.devamitkumartiwari.device_safety_info.core.RiskSignal
 import com.devamitkumartiwari.device_safety_info.generated.Signatures
 import java.io.File
@@ -9,9 +10,9 @@ import java.io.File
  * performs, but in-process, so no subprocess is spawned.
  *
  * Root-tool binaries (`magisk`, KernelSU's `ksud`, `resetprop`, ...) are high-risk when this app
- * can execute them, low-risk when they merely exist. `su` and the generic name `apd` are always
- * low-risk: engineering, carrier and budget OEM ROMs ship an `su`, and an app can't tell whether
- * it actually grants root. `busybox` is always low-risk: several OEMs ship it on stock firmware.
+ * can execute them, low-risk when they merely exist. `su` and the generic name `apd` are never
+ * high (medium when executable, otherwise low): engineering, carrier and budget OEM ROMs ship an
+ * `su`, and an app can't tell whether it actually grants root. `busybox` is always low-risk: several OEMs ship it on stock firmware.
  */
 object RootCommandsChecker {
 
@@ -43,8 +44,11 @@ object RootCommandsChecker {
             for (bin in weakRootBinaries) {
                 val f = File(dir, bin)
                 if (isFile(f)) {
-                    val id = if (canExecute(f)) "root.binary_executable" else "root.binary_present"
-                    found += RiskSignal("$id:${f.path}", highRisk = false)
+                    found += if (canExecute(f)) {
+                        RiskSignal("root.binary_executable:${f.path}", RiskLevel.MEDIUM)
+                    } else {
+                        RiskSignal("root.binary_present:${f.path}", RiskLevel.LOW)
+                    }
                 }
             }
             for (bin in lowRiskBinaries) {

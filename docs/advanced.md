@@ -15,6 +15,7 @@ on-device checks.
 - [Strong authentication](#strong-authentication)
 - [Attestation](#attestation)
 - [Other tools](#other-tools)
+- [Secure configuration](#secure-configuration) (env files, levels L1–L4, server tier)
 - [Limits of on-device checks](#limits-of-on-device-checks)
 - [Android setup](#android-setup)
 - [iOS setup](#ios-setup)
@@ -38,7 +39,7 @@ A `CheckResult` tells you what happened and why:
 | Field | Meaning |
 |---|---|
 | `status` | `completed`, `unsupported` (not on this platform), `error`, `timedOut`, or `skipped` (policy `off`) |
-| `signals` | every indicator found, each with an `id`, a `RiskLevel` (`low` / `high`) and a `source` |
+| `signals` | every indicator found, each with an `id`, a `RiskLevel` (`low` / `medium` / `high`) and a `source` |
 | `level` | the highest signal level |
 | `detected` | the decision, with your policy already applied |
 | `policy`, `error`, `elapsed` | what was applied, why it failed, how long it took |
@@ -48,13 +49,16 @@ instead of pretending the device is clean.
 
 ### Signals, levels and policies
 
-Each signal is **high** (clear evidence that a normal device doesn't produce, such as an
-executable `su` or Frida in memory) or **low** (weak evidence that normal devices also show, such
-as a stock `busybox`, an unlocked bootloader or a VPN). The policy decides which count:
+Each signal is **high** (clear evidence only an attack tool or emulator produces, such as Magisk
+files or Frida in memory), **medium** (a meaningful hint that some genuine phones still show,
+such as an executable `su` or a read-write `/system`) or **low** (weak evidence that normal
+devices also show, such as a stock `busybox`, an unlocked bootloader or a VPN). The policy
+decides which count:
 
 | Policy | Detected when |
 |---|---|
-| `RiskPolicy.standard` (default) | any **high** signal |
+| `RiskPolicy.light` (default) | any **high** signal. Genuine phones aren't flagged |
+| `RiskPolicy.standard` | any **medium** or **high** signal. Catches more; some genuine budget phones and Chromebooks are flagged |
 | `RiskPolicy.strict` | any signal |
 | `RiskPolicy.off` | never; the check doesn't run |
 
@@ -102,10 +106,10 @@ time, which clears cached results.
 
 ```dart
 await DeviceSafety.initialize(DeviceSafetyConfig(
-  defaultPolicy: .standard,
-  policies: {CheckType.vpn: .strict, CheckType.developerMode: .off},
+  defaultPolicy: .light,           // the default: only high signals count
+  policies: {CheckType.root: .standard, CheckType.vpn: .strict, CheckType.developerMode: .off},
   signalOverrides: {
-    'vpn.active': .high,             // count VPNs under the standard policy
+    'vpn.active': .high,             // count VPNs under every policy
     'emulator.generic_build': .none, // ignore this signal entirely
   },
   failMode: .open,
@@ -127,7 +131,7 @@ await DeviceSafety.initialize(DeviceSafetyConfig(
 
 | Option | Default | Purpose |
 |---|---|---|
-| `defaultPolicy` | `standard` | Policy for checks not listed in `policies` |
+| `defaultPolicy` | `light` | Policy for checks not listed in `policies` |
 | `policies` | empty | Per-check policy |
 | `signalOverrides` | empty | Change one signal's level by id; `.none` ignores it |
 | `failMode` / `failModes` | `open` | What errors and timeouts count as |
@@ -213,31 +217,31 @@ and fraud-farm setups rather than a compromised OS. They are Android checks; on 
 Every signal id has the form `check.signal`, optionally followed by `:detail` (a path, a
 property value, a library or a package name).
 
-| Check | High (standard and strict) | Low (strict only) |
-|---|---|---|
-| `root` (Android) | `root.binary_executable` (`magisk`, `ksud`, `resetprop` in `PATH`), `root.manager_file` (Magisk, KernelSU, APatch, SuperSU files), `root.manager_app` (Magisk, KernelSU, APatch, SuperSU, LSPosed installed), `root.mount_marker` (Magisk, KernelSU, APatch mounts), `root.system_rw` (`/` or `/system` read-write), `root.ro_secure_off`, `root.adb_root`, `root.native_files`, `root.native_mounts` | `root.su_executable` and `root.su_present` (stock engineering, carrier and budget ROMs ship `su`), `root.binary_executable` / `root.binary_present` for `su` and `apd`, `root.binary_present`, `root.busybox`, `root.root_tool_app` (one-click root apps, legacy Xposed/Substrate installers), `root.cloak_app` (RootCloak, Hide My Applist, Lucky Patcher...), `root.system_overlay` and `root.system_rw_partition` (OEM partitions layered onto system folders, read-write vendor/product: stock Xiaomi, Oppo, Samsung... ROMs do this), `root.selinux_permissive`, `root.selinux_disabled`, `root.debuggable_user_build`, `root.lineage_root_access`, `root.test_keys`, `root.debug_build`, `root.recovery_boot`, `root.verifiedboot_unlocked`, `root.bootloader_unlocked`, `root.mock_location_allowed`, `root.native_su_present`, `root.checker_error` |
-| `root` (iOS) | `root.jailbreak_<check>` for each failed IOSSecuritySuite check, `root.native_jailbreak_files` (`/var/jb`, Sileo, Substrate... checked from C) | `root.jailbreak_urlSchemes`, `root.ios_app_on_mac` (an iPhone app on a Mac; the check reports `unsupported`) |
-| `emulator` | `emulator.hardware` (incl. Cuttlefish), `emulator.qemu`, `emulator.qemu_prop`, `emulator.file` (QEMU pipes; Genymotion, BlueStacks, Nox, MEmu, LDPlayer files), `emulator.build_name` (incl. Cuttlefish, Windows Subsystem for Android, Waydroid), `emulator.generic_fingerprint` (only next to other emulator evidence), `emulator.generic_brand_device`, `emulator.simulator` | `emulator.generic_build` (incl. a `generic` fingerprint alone, as on some AOSP phones and GSI ROMs), `emulator.x86_only`, `emulator.no_motion_sensors`, `emulator.network_operator`, `emulator.qemu_prop_weak` (`qemu.hw.mainkeys`, set by many real ROMs), `emulator.file_weak` (a QEMU library old phones ship) |
-| `hooking` | `hooking.frida_maps`, `hooking.frida_threads`, `hooking.frida_fds`, `hooking.frida_port`, `hooking.frida_server`, `hooking.text_patched` (libc code differs from disk: an inline hook), `hooking.framework_mapped` (LSPosed, EdXposed, Riru, Zygisk modules, Shamiko in memory), `hooking.xposed_class`, `hooking.stack_frame`, `hooking.system_library`, `hooking.dyld_injection`, iOS `hooking.<check>` | `hooking.rwx_library` (a library mapped writable and executable outside system and app paths), `hooking.inline_hook_library` (ShadowHook in a system folder), `hooking.ios_app_on_mac` |
-| `debugger` | `debugger.attached`, `debugger.traced` | `debugger.debuggable_build` |
-| `tampering` | `tampering.signature_mismatch`, `tampering.signature_unreadable` (Android), `tampering.team_id_mismatch` (iOS) | `tampering.provisioning_profile` (iOS) |
-| `developerMode` | `developer_mode.enabled`, `developer_mode.adb_enabled` (USB debugging), `developer_mode.adb_wifi_enabled` (Wireless debugging, Android 11+) | |
-| `screenLock` | `screen_lock.none` | |
-| `storeInstall` | | `store_install.unknown_installer` |
-| `externalStorage` | | `external_storage.installed` |
-| `unknownSources` | | `unknown_sources.allowed` |
-| `playProtect` | | `play_protect.disabled` (the setting can be stale; Play Integrity's `playProtectVerdict` is reliable), `play_protect.unknown` |
-| `accessibility` | `accessibility.window_reader` (can read other apps' screens) | `accessibility.service` |
-| `notificationListener` | `notification_listener.untrusted` | |
-| `vpn` | | `vpn.active`, `vpn.http_proxy` |
-| `screenCapture` | `screen_capture.recording`, `screen_capture.mirroring` | `screen_capture.external_display` |
-| `malware` | `malware.installed` | |
-| `remoteAccess` | `remote_access.control_service:<package>` | `remote_access.app_installed:<package>` |
-| `locationSpoofing` | `location.mock_app_selected:<package>`, `location.mock_fix` | `location.mock_app_installed:<package>` |
-| `appCloning` | `clone.virtual_container:<host>` | `clone.secondary_user`, `clone.work_profile`, `clone.cloner_installed:<package>`, `clone.virtual_container:unknown_path` (an unrecognised data folder) |
-| `mitm` | `mitm.user_ca_with_proxy` | `mitm.user_ca:<certificate name>` |
-| `keyboard` | `keyboard.third_party:<package>` (with an accessibility service) | `keyboard.third_party:<package>` |
-| `root`, `hooking`, `debugger` | | `integrity.native_unavailable` (the C library didn't load), `integrity.platform_check_failed` (reported next to high C evidence), `integrity.layer_mismatch:root_files` (Kotlin and C disagree: one layer is being hooked) |
+| Check | High (every policy) | Medium (standard and strict) | Low (strict only) |
+|---|---|---|---|
+| `root` (Android) | `root.binary_executable` (`magisk`, `ksud`, `resetprop` in `PATH`), `root.manager_file` (Magisk, KernelSU, APatch, SuperSU files), `root.manager_app` (Magisk, KernelSU, APatch, SuperSU, LSPosed installed), `root.mount_marker` (Magisk, KernelSU, APatch mounts), `root.ro_secure_off`, `root.adb_root`, `root.native_files`, `root.native_mounts` | `root.su_executable` and `root.binary_executable` for `su`/`apd` (some stock ROMs ship `su`), `root.system_rw` (`/` or `/system` read-write), `root.selinux_permissive`, `root.selinux_disabled`, `root.debuggable_user_build`, `root.lineage_root_access`, `root.root_tool_app` (one-click root apps, legacy Xposed/Substrate installers) | `root.su_present`, `root.binary_present`, `root.busybox`, `root.cloak_app` (RootCloak, Hide My Applist, Lucky Patcher...), `root.system_overlay` and `root.system_rw_partition` (OEM partitions layered onto system folders, read-write vendor/product: stock Xiaomi, Oppo, Samsung... ROMs do this), `root.test_keys`, `root.debug_build`, `root.recovery_boot`, `root.verifiedboot_unlocked`, `root.bootloader_unlocked`, `root.mock_location_allowed`, `root.native_su_present`, `root.checker_error` |
+| `root` (iOS) | `root.jailbreak_<check>` for each failed IOSSecuritySuite check, `root.native_jailbreak_files` (`/var/jb`, Sileo, Substrate... checked from C) | | `root.jailbreak_urlSchemes`, `root.ios_app_on_mac` (an iPhone app on a Mac; the check reports `unsupported`) |
+| `emulator` | `emulator.hardware` (incl. Cuttlefish), `emulator.qemu`, `emulator.qemu_prop`, `emulator.file` (QEMU pipes; Genymotion, BlueStacks, Nox, MEmu, LDPlayer files), `emulator.build_name` (incl. Cuttlefish, Windows Subsystem for Android, Waydroid), `emulator.generic_fingerprint` (next to other emulator evidence), `emulator.generic_brand_device`, `emulator.simulator` | `emulator.generic_fingerprint` (alone, as on some AOSP phones and GSI ROMs), `emulator.x86_only` (also Chromebooks), `emulator.qemu_prop_weak` (`qemu.hw.mainkeys`, set by many real ROMs), `emulator.file_weak` (a QEMU library old phones ship) | `emulator.generic_build`, `emulator.no_motion_sensors`, `emulator.network_operator` |
+| `hooking` | `hooking.frida_maps`, `hooking.frida_threads`, `hooking.frida_fds`, `hooking.frida_port`, `hooking.frida_server`, `hooking.text_patched` (libc code differs from disk: an inline hook), `hooking.framework_mapped` (LSPosed, EdXposed, Riru, Zygisk modules, Shamiko in memory), `hooking.xposed_class`, `hooking.stack_frame`, `hooking.system_library`, `hooking.dyld_injection`, iOS `hooking.<check>` | `hooking.inline_hook_library` (ShadowHook in a system folder) | `hooking.rwx_library` (a library mapped writable and executable outside system and app paths), `hooking.ios_app_on_mac` |
+| `debugger` | `debugger.attached`, `debugger.traced` | | `debugger.debuggable_build` |
+| `tampering` | `tampering.signature_mismatch`, `tampering.signature_unreadable` (Android), `tampering.team_id_mismatch` (iOS) | | `tampering.provisioning_profile` (iOS) |
+| `developerMode` | `developer_mode.enabled`, `developer_mode.adb_enabled` (USB debugging), `developer_mode.adb_wifi_enabled` (Wireless debugging, Android 11+) | | |
+| `screenLock` | `screen_lock.none` | | |
+| `storeInstall` | | | `store_install.unknown_installer` |
+| `externalStorage` | | | `external_storage.installed` |
+| `unknownSources` | | | `unknown_sources.allowed` |
+| `playProtect` | | `play_protect.disabled` (the setting can be stale; Play Integrity's `playProtectVerdict` is reliable) | `play_protect.unknown` |
+| `accessibility` | `accessibility.window_reader` (can read other apps' screens) | | `accessibility.service` |
+| `notificationListener` | `notification_listener.untrusted` | | |
+| `vpn` | | | `vpn.active`, `vpn.http_proxy` |
+| `screenCapture` | `screen_capture.recording`, `screen_capture.mirroring` | | `screen_capture.external_display` |
+| `malware` | `malware.installed` | | |
+| `remoteAccess` | `remote_access.control_service:<package>` | | `remote_access.app_installed:<package>` |
+| `locationSpoofing` | `location.mock_app_selected:<package>`, `location.mock_fix` | | `location.mock_app_installed:<package>` |
+| `appCloning` | `clone.virtual_container:<host>` | `clone.virtual_container:unknown_path` (an unrecognised data folder) | `clone.secondary_user`, `clone.work_profile`, `clone.cloner_installed:<package>` |
+| `mitm` | `mitm.user_ca_with_proxy` | | `mitm.user_ca:<certificate name>` |
+| `keyboard` | `keyboard.third_party:<package>` (with an accessibility service) | | `keyboard.third_party:<package>` |
+| `root`, `hooking`, `debugger` | | | `integrity.native_unavailable` (the C library didn't load), `integrity.platform_check_failed` (reported next to high C evidence), `integrity.layer_mismatch:root_files` (Kotlin and C disagree: one layer is being hooked) |
 
 Signals whose `source` is `SignalSource.ffi` come from C code (`src/dsi.c`) that runs on a
 background isolate. On arm64 and x86_64 Android it reads files with direct system calls, so
@@ -429,6 +433,115 @@ if (status?.urgency == UpdateUrgency.required) forceUpdate(status!.storeLink);
 The store lookups use public endpoints that Apple and Google don't document, so `status()`
 returns `null` when they can't be reached or parsed. A `null` result never proves that no update
 exists.
+
+## Secure configuration
+
+`package:device_safety_info/env.dart` reads config by key. In **plain mode** it reads an asset (`config.env`). In **secure mode** the build hook encrypts an env file into the native `dsi` library. `AppEnv` picks the mode on its own, so app code is the same in both.
+
+### Which mode and level?
+
+| Question | Answer |
+|---|---|
+| Is the value public (URL, flag)? | L1, plain mode is fine. |
+| Would a leak cost little, and can the provider restrict the key to your app id / signing cert? | L2, `secret: true`. |
+| Would a leak hurt? | L3, `level: L3` plus `remote:` (your server releases the key after Play Integrity / App Attest). |
+| Must it never leak? | L4, `level: L4`. It stays on your server; the app calls `AppEnv.call(route, ...)`. |
+
+The build fails if an L3 key has no `remote:` setting, or if an L4 key appears in the app's env file.
+
+### Env file format
+
+`KEY=value`, one per line, with `#` comments. Details:
+
+- `export KEY=value` is accepted.
+- `'single'` quotes are literal. `"double"` quotes support `\n \t \r \\ \" \$ \uXXXX` and can span lines.
+- `#` starts a comment only after whitespace, so `a#b` is a value.
+- `${VAR}`, `$VAR`, `${VAR:-default}` and `${VAR:?message}` are expanded after the whole file is read, so order doesn't matter. Cycles are reported.
+- Duplicate keys are errors in strict mode, the default outside release builds.
+- Every problem names the file, line and column, and says how to fix it. Errors never contain values.
+
+Layers: `config.env` < `config.<profile>.env` (profile = Flutter flavor) < `overrides` < `mergeWith`. `Env.originOf(key)` says where a value came from.
+
+### Schema
+
+```yaml
+# env.schema.yaml
+API_URL: uri
+TIMEOUT_SECONDS: { type: int, required: false }
+THEME: { type: enum, values: [light, dark] }
+MAPS_KEY: { secret: true, pattern: 'AIza[0-9A-Za-z_-]+' }
+VAULT_PIN: { biometric: true }
+PAYMENTS_SECRET: { level: L4 }
+```
+
+Types are `string`, `int`, `double`, `bool`, `uri`, `enum` and `json`. In secure mode the schema is checked at build time. In release builds, plain mode refuses to load a `secret: true` key (it would be readable in the app), unless you pass `allowPlainSecretsInRelease: true`.
+
+### Secure mode settings
+
+```yaml
+hooks:
+  user_defines:
+    device_safety_info:
+      secure_env:
+        file: secrets/app.env            # don't also list it under flutter: assets
+        schema: env.schema.yaml
+        guard: standard                  # none | standard | strict (a minimum)
+        bind_app_id: com.example.app     # only this application id can decrypt (or {android, ios})
+        bind_signer:                     # only your signing identity can decrypt
+          android: <SHA-256 of your release signing cert>
+          ios: <your Team ID>
+        remote:                          # L3 and refresh (optional)
+          seal_file: /tmp/ci/env.seal    # or kek_file:, written by CI, never in git
+          refresh_public_key: <hex>
+```
+
+What the build does:
+
+- Every value is encrypted with ChaCha20-Poly1305 under a fresh key for each build.
+- Key names are stored only as keyed hashes.
+- The key is split into shares inside generated C code, whose layout changes every build.
+- The key also depends on a hash of the library's own env code, so patching that code breaks decryption. If the code isn't byte-identical across two compile passes, the build warns and builds without this binding.
+
+At runtime:
+
+- Native code checks for Frida, injected libraries, patched code and debuggers (and root with `strict`) before decrypting. The fast checks repeat every 30 s while the config is open; when one fires, the key is wiped and reads throw `EnvGuardRefusedException`.
+- Refusals and integrity failures are also sent on `DeviceSafety.threats` with details `env_guard_refused`, `env_integrity` and `env_refresh_rejected`.
+
+`bind_signer` makes debug builds fail to open, because they are signed with a different key. Set it only in release configuration.
+
+### Secrets in memory
+
+`secret()` returns a `SecretValue`. `toString()` prints `SecretValue(***)`. Read it inside `use((bytes) => ...)`, then call `dispose()`, which zeroes the bytes. A Dart `String` made from it (`unsafeString()`) can't be wiped, so keep such strings short-lived. The analyzer rules in `packages/device_safety_info_lints` flag secrets that are logged, never disposed, or turned into strings.
+
+`biometric: true` keys ask for Face ID or a fingerprint before each read. Native code then allows one decryption within 30 s. This proves the user is present. It does not add a separate encryption key.
+
+Kotlin and Swift can read the same values through the same checks: `DsiEnv.secret(context, "KEY")` on Android and `try DsiEnv.secret("KEY")` on iOS. Manifest and Info.plist placeholders are plain text by design, so pass keys to SDKs in code.
+
+### Server tier (L3, L4, refresh)
+
+`package:device_safety_info/env_server.dart` contains `EnvKeyServer`, a framework-free server you plug into any Dart HTTP server. A runnable sample is in `example/server_dart`. What it does:
+
+- **Key release (L3):** the app sends a one-time X25519 public key and an attestation bound to that exact request. The server verifies it, then seals the build's key part to that public key. Nonces are single-use and expire after 60 s. Clients are rate-limited, and you can revoke a build id or pause the server.
+- **Refresh:** `AppEnv.refresh()` fetches newer values signed with Ed25519, encrypted to the session and tied to the request. Native code rejects a bad signature, a replay, an older version and an expired bundle. Refreshed values live only in memory. `AppEnv.changes` fires with the changed keys.
+- **Vault (L4):** `AppEnv.call('PAYMENTS', path: '/v1/charges', body: ...)`. The attestation covers the route, method, path, body and nonce. The server allows only listed routes, methods and path prefixes, adds the secret from `{{NAME}}` header templates, and returns only the provider's answer.
+- **CI without the KEK:** `dart run device_safety_info:env seal --server <url> --token <ci token> --out $RUNNER_TEMP/env.seal` gets a per-build seal from the server (`sealAuthorizer`), so the key-encryption key never reaches CI. `env rotate` prints a new KEK and the rotation steps; `retireKek(old, after: date)` returns `410 retired` to old builds after that date. `envKekFromCommand([...])` reads the KEK from AWS KMS, Google Cloud KMS, Azure Key Vault or any command.
+
+### Release checks
+
+```sh
+dart run device_safety_info:env doctor     # setup problems, KEK in the repo, env file listed as an asset
+dart run device_safety_info:env audit <apk|ipa|folder>   # finds any secret value or key name in plain, UTF-16 or base64
+dart run device_safety_info:env scan --staged   # staged files: env values and high-entropy strings
+dart run device_safety_info:env init --git-hook          # run scan before every commit
+```
+
+### What secure mode does not do
+
+Secure mode makes extracting a value expensive. It does not make it impossible.
+
+- On a device the attacker fully controls (kernel access, memory dumps), an L2 value can be read when the app uses it. That is why the levels exist: restrict L2 keys at the provider, and move anything valuable to L3 or L4.
+- L3 relies on Play Integrity and App Attest verdicts, verified by your server.
+- Only L4 keeps a value off the device entirely.
 
 ## Limits of on-device checks
 

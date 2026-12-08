@@ -14,6 +14,7 @@
 // API-specific code; they are swapped when the package API changes so the
 // same harness compares 1.x and 2.x.
 import 'package:device_safety_info/device_safety_info.dart';
+import 'package:device_safety_info/env.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +85,30 @@ void main() {
     report['all_checks'] = _stats([
       for (var i = 0; i < _runs; i++) await _time(_allChecks),
     ]);
+  });
+
+  testWidgets('secure env: open and reads', (tester) async {
+    // Targets: open < 5 ms (after the guard), each read < 0.1 ms.
+    report['env_open'] = _stats([
+      for (var i = 0; i < _runs; i++)
+        await _time(
+          () async => (await SecureEnv.open(guardInterval: null)).close(),
+        ),
+    ]);
+    final env = await SecureEnv.open(guardInterval: null);
+    final reads = <int>[];
+    final secrets = <int>[];
+    for (var i = 0; i < _runs; i++) {
+      reads.add(await _time(() async => env.string('API_URL')));
+      secrets.add(
+        await _time(
+          () async => (await env.secret('DEMO_PAYMENT_KEY')).dispose(),
+        ),
+      );
+    }
+    env.close();
+    report['env_read'] = _stats(reads);
+    report['env_secret'] = _stats(secrets);
   });
 
   testWidgets('single check', (tester) async {

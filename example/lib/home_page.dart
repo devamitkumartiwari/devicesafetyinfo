@@ -10,6 +10,7 @@ import 'features/clipboard_page.dart';
 import 'features/debugger_page.dart';
 import 'features/device_key_page.dart';
 import 'features/emulator_page.dart';
+import 'features/env/env_home_page.dart';
 import 'features/gps_spoofing_page.dart';
 import 'features/hooking_page.dart';
 import 'features/idle_timeout_page.dart';
@@ -263,6 +264,15 @@ const Map<String, List<Demo>> demos = {
       subtitle: 'Is a newer version in the store?',
       icon: Icons.system_update,
       page: VersionCheckPage(),
+    ),
+  ],
+  'App config': [
+    (
+      id: 'env',
+      title: 'Env config',
+      subtitle: 'Plain and encrypted .env, L1 to L4',
+      icon: Icons.key,
+      page: EnvHomePage(),
     ),
   ],
   'Settings': [

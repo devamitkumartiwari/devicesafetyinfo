@@ -1,3 +1,36 @@
+## 2.2.0
+
+### New: detection tiers
+
+Choose how strict each check is:
+
+* `light` (new default): only strong signs, such as a root tool, Frida or an emulator.
+  Genuine phones are not blocked.
+* `standard`: also medium signs, such as an `su` file, a writable `/system`, SELinux off or an
+  x86-only CPU. This is stronger, but it may block some budget phones.
+* `strict`: any sign, even weak ones. This is the most secure; expect some normal phones to be
+  blocked.
+
+New: `RiskLevel.medium` and `CheckResult.medium`.
+
+### New: app config (env)
+
+Read config values by key with `import 'package:device_safety_info/env.dart'`.
+
+* **Plain mode:** reads a `config.env` file from your assets.
+* **Secure mode:** your env file is encrypted into the app at build time, so it can't be read
+  from the APK or IPA. Turn it on in `pubspec.yaml` (`secure_env:`). Your code stays the same.
+* **Easy reading:** `AppEnv.string('API_URL')`, plus `integer`, `boolean`, `uri` and more,
+  with fallbacks.
+* **Secrets:** `await AppEnv.secret('KEY')` gives a value you can wipe from memory, optionally
+  after Face ID or a fingerprint.
+* **Protection:** values are not decrypted on a hooked or debugged device.
+* **Security levels L1–L4:** from public values (L1) to secrets that stay on your server (L4).
+* **Server support** (`env_server.dart`): release keys only to genuine apps, and update values
+  without an app release.
+* **Tools:** `dart run device_safety_info:env init`, `doctor` and `audit` (checks a build for
+  readable secrets).
+
 ## 2.1.1
 
 ### Fixes

@@ -46,3 +46,7 @@ How to read this:
 So the plan's "2 to 3 times faster" estimate did not hold for uncached work. The gains are the
 result cache (repeat calls are effectively free), request de-duplication, and no blocking work on
 the UI thread.
+
+## Secure env (2.2.0)
+
+`perf_test.dart` also times `SecureEnv.open` (which includes the native guard checks), `string` on a non-secret key and `secret` + `dispose`. The targets are open under 5 ms and each read under 0.1 ms. **Not measured on a device yet**: run the command at the top of `perf_test.dart` and add the numbers here.

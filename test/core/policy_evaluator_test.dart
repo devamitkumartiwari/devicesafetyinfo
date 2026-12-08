@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _evaluator = PolicyEvaluator();
 const _high = RiskSignal('root.su_executable', RiskLevel.high);
+const _medium = RiskSignal('root.system_rw', RiskLevel.medium);
 const _low = RiskSignal('root.busybox', RiskLevel.low);
 
 CheckResult _eval(
@@ -29,6 +30,45 @@ CheckResult _eval(
 );
 
 void main() {
+  test('three tiers: light = high, standard = medium and up, strict = any', () {
+    bool detected(RiskPolicy p, RiskSignal s) =>
+        _eval(CheckStatus.completed, [s], policy: p).detected;
+    expect(
+      [
+        for (final s in [_low, _medium, _high]) detected(RiskPolicy.light, s),
+      ],
+      [false, false, true],
+    );
+    expect(
+      [
+        for (final s in [_low, _medium, _high])
+          detected(RiskPolicy.standard, s),
+      ],
+      [false, true, true],
+    );
+    expect(
+      [
+        for (final s in [_low, _medium, _high]) detected(RiskPolicy.strict, s),
+      ],
+      [true, true, true],
+    );
+  });
+
+  test('light is the default policy', () {
+    expect(DeviceSafetyConfig().defaultPolicy, RiskPolicy.light);
+    expect(DeviceSafetyConfig().policyFor(CheckType.root), RiskPolicy.light);
+  });
+
+  test('an override can move a signal into another tier', () {
+    final r = _eval(
+      CheckStatus.completed,
+      [_medium],
+      policy: RiskPolicy.light,
+      overrides: {'root.system_rw': RiskLevel.high},
+    );
+    expect(r.detected, isTrue);
+  });
+
   group('detected matrix', () {
     // (policy, status, signals, failMode) -> detected
     final cases =
@@ -37,7 +77,9 @@ void main() {
       for (final signals in [
         <RiskSignal>[],
         [_low],
+        [_medium],
         [_high],
+        [_low, _medium],
         [_low, _high],
       ]) {
         final level = signals.fold(RiskLevel.none, (m, s) => m.max(s.level));
@@ -48,10 +90,11 @@ void main() {
               expected = false;
             } else {
               expected = switch (status) {
-                CheckStatus.completed =>
-                  policy == RiskPolicy.strict
-                      ? level != RiskLevel.none
-                      : level == RiskLevel.high,
+                CheckStatus.completed => switch (policy) {
+                  RiskPolicy.strict => level != RiskLevel.none,
+                  RiskPolicy.standard => level.index >= RiskLevel.medium.index,
+                  _ => level == RiskLevel.high,
+                },
                 CheckStatus.error ||
                 CheckStatus.timedOut => failMode == FailMode.closed,
                 _ => false,

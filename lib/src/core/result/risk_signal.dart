@@ -5,11 +5,17 @@ enum RiskLevel {
   none,
 
   /// A weak indicator that also occurs on normal devices (a stock `busybox`, an unlocked
-  /// bootloader, a VPN). Counts as a detection only under `RiskPolicy.strict`.
+  /// bootloader, OEM partitions layered onto system folders, a VPN). Counts as a detection only
+  /// under `RiskPolicy.strict`.
   low,
 
-  /// Clear evidence (a working `su`, Frida in memory, emulator hardware). Counts as a detection
+  /// A meaningful indicator that some genuine phones still show (an executable `su`, a
+  /// read-write `/system`, a debuggable release build, an x86-only CPU). Counts as a detection
   /// under `RiskPolicy.standard` and `RiskPolicy.strict`.
+  medium,
+
+  /// Clear evidence that only an attack tool or emulator produces (Magisk files or mounts,
+  /// Frida in memory, emulator hardware). Counts as a detection under every policy.
   high;
 
   /// The more severe of `this` and [other].

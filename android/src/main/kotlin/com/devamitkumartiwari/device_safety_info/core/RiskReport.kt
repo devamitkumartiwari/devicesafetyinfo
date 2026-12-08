@@ -4,15 +4,40 @@ import com.devamitkumartiwari.device_safety_info.generated.CheckReportMsg
 import com.devamitkumartiwari.device_safety_info.generated.SignalLevelMsg
 import com.devamitkumartiwari.device_safety_info.generated.SignalMsg
 
+/** How strongly a signal points to a risky environment. Mirrors Dart's `RiskLevel`. */
+enum class RiskLevel {
+    /** Also occurs on normal devices; counts only under the strict policy. */
+    LOW,
+
+    /** Meaningful, but some genuine phones show it; counts under standard and strict. */
+    MEDIUM,
+
+    /** Only an attack tool or emulator produces it; counts under every policy. */
+    HIGH,
+}
+
 /**
  * One indicator found by a check.
  *
  * @property id `<check>.<signal>` optionally followed by `:<detail>`, e.g.
- *   `root.su_executable:/system/xbin/su`. The part before `:` is what apps override by.
- * @property highRisk `true` for evidence that essentially never appears on a normal device.
+ *   `root.manager_file:/data/adb/ksu`. The part before `:` is what apps override by.
+ * @property level how strong the evidence is.
  */
-data class RiskSignal(val id: String, val highRisk: Boolean) {
-    fun toMsg(): SignalMsg = SignalMsg(id, if (highRisk) SignalLevelMsg.HIGH else SignalLevelMsg.LOW)
+data class RiskSignal(val id: String, val level: RiskLevel) {
+    /** [RiskLevel.HIGH] when [highRisk], otherwise [RiskLevel.LOW]. */
+    constructor(id: String, highRisk: Boolean) : this(id, if (highRisk) RiskLevel.HIGH else RiskLevel.LOW)
+
+    /** Evidence that essentially never appears on a normal device. */
+    val highRisk: Boolean get() = level == RiskLevel.HIGH
+
+    fun toMsg(): SignalMsg = SignalMsg(
+        id,
+        when (level) {
+            RiskLevel.HIGH -> SignalLevelMsg.HIGH
+            RiskLevel.MEDIUM -> SignalLevelMsg.MEDIUM
+            RiskLevel.LOW -> SignalLevelMsg.LOW
+        },
+    )
 }
 
 /** Everything one check found. Policy is applied in Dart, not here. */

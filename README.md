@@ -18,7 +18,7 @@ never closes or uninstalls your app.
 
 ```yaml
 dependencies:
-  device_safety_info: ^2.1.1
+  device_safety_info: ^2.2.0
 ```
 
 ```dart
@@ -69,7 +69,7 @@ Every check has `isDetected()` (a simple yes/no) and `check()` (the full result)
 final result = await DeviceSafety.root.check();
 result.detected; // true = risky. This is the answer to use.
 result.signals;  // what was found, e.g. [root.manager_app:com.topjohnwu.magisk(high)]
-result.level;    // none, low (weak sign) or high (strong sign)
+result.level;    // none, low (weak sign), medium or high (strong sign)
 result.status;   // completed, unsupported (not on this platform), error or timedOut
 ```
 
@@ -88,6 +88,7 @@ Each feature below has one sentence, one example, and a page in the
 | [Protect your screens](#protect-your-screens) | [Screenshots](#screenshots--recording) · [App switcher](#app-switcher) · [Clipboard](#secure-clipboard) · [Tapjacking](#tapjacking) · [Idle timeout](#idle-timeout) · [Secure text fields](#secure-text-fields) |
 | [Prove device & user](#prove-device--user) | [Certificate pinning](#certificate-pinning) · [Device-bound key](#device-bound-key) · [Biometric approval](#biometric-approval) · [App integrity](#app-integrity) |
 | [Live events & tools](#live-events--tools) | [Live threats](#live-threats) · [Blocked domains](#blocked-domains) · [Phone calls](#phone-calls) · [Version check](#version-check) |
+| [App config (env)](#app-config-env) | Plain `config.env` · Encrypted secrets · Server-only secrets (L1–L4) |
 | [Settings](#settings-how-strict-checks-are) | Policies, allowlists |
 
 ---
@@ -517,6 +518,14 @@ if (await DeviceSafety.calls.isCallActive()) showWarning('Never share codes with
 DeviceSafety.calls.changes.listen((e) => e.started ? pause() : resume());
 ```
 
+On Android your app can also take the call screening role, to see incoming calls:
+
+```dart
+if (!await DeviceSafety.callScreening.isRoleHeld()) {
+  await DeviceSafety.callScreening.requestRole();
+}
+```
+
 Android ✅ iOS ✅ · [example](example/lib/features/calls_page.dart)
 
 ### Version check
@@ -533,19 +542,90 @@ if (status?.urgency == UpdateUrgency.required) forceUpdate(status!.storeLink);
 
 ---
 
+## App config (env)
+
+Read config values by key. Use plain mode for public values, and secure mode to encrypt secrets into the app at build time. The same code works in both modes, so switching is a pubspec change.
+
+```yaml
+# pubspec.yaml: pick ONE
+flutter:
+  assets: [config.env]                       # plain: a readable asset
+hooks:
+  user_defines:
+    device_safety_info:
+      secure_env: { file: secrets/app.env }  # secure: encrypted into the app, file never ships
+```
+
+```dart
+import 'package:device_safety_info/env.dart';
+
+await AppEnv.init();                              // secure if configured, else config.env
+final url = AppEnv.uri('API_URL');
+final retries = AppEnv.integer('RETRIES', fallback: 3);
+final key = await AppEnv.secret('MAPS_KEY');      // a SecretValue: use it, then dispose it
+try {
+  key.use((bytes) => maps.init(bytes));
+} finally {
+  key.dispose();
+}
+```
+
+How valuable is the key? Choose its level in `env.schema.yaml` with `level:`:
+
+| Level | Where the value lives | Use for |
+|---|---|---|
+| L1 plain | Readable asset | URLs, feature flags |
+| L2 sealed (`secret: true`) | Encrypted in the native library; checked for hooking and debuggers before each read | Client keys that the provider also restricts to your app |
+| L3 attested | Encrypted; your server releases the key only to attested installs | Valuable client keys |
+| L4 server-only | Never in the app. Your server uses it for the app (`AppEnv.call`) | Payment secrets, admin and master keys |
+
+More env features:
+
+| Feature | How |
+|---|---|
+| Profiles and layers | `config.staging.env` (picked from the Flutter flavor), `overrides`, `mergeWith`; `Env.originOf(key)` says which file a value came from |
+| Tamper guard | `SecureEnv.open(guard: EnvGuard.strict)` (`none`, `standard`, `strict`). Refuses to decrypt on hooking, debuggers or root; refusals appear on `DeviceSafety.threats` |
+| Biometric keys | `biometric: true` in the schema; `AppEnv.secret` asks for Face ID or a fingerprint first |
+| Server key (L3) | `AppEnv.init(remote: RemoteKeyConfig(server: ..., attestor: EnvAttestor.playIntegrity(...)))` |
+| Remote refresh | `await AppEnv.refresh()` fetches newer signed values; `AppEnv.changes` fires with the changed keys |
+| Server-only secrets (L4) | `await AppEnv.call('PAYMENTS', path: '/v1/charges', body: {...})` |
+| Kotlin / Swift | `DsiEnv.secret(context, "KEY")` (Android), `try DsiEnv.secret("KEY")` (iOS) |
+| Your server | `package:device_safety_info/env_server.dart` (`EnvKeyServer`); runnable sample in [example/server_dart](example/server_dart) |
+| Tests | `AppEnv.forTesting({'API_URL': 'https://test'})`, `SecureEnv.forTesting(...)` |
+| Lint rules | [device_safety_info_lints](https://github.com/devamitkumartiwari/devicesafetyinfo/tree/main/packages/device_safety_info_lints): flags logged or undisposed secrets |
+
+The `env` tool sets this up and checks it:
+
+```sh
+dart run device_safety_info:env init      # files, .gitignore, schema (--git-hook: pre-commit scan)
+dart run device_safety_info:env doctor    # explains any setup problem and how to fix it
+dart run device_safety_info:env validate  # parse and schema check, for CI
+dart run device_safety_info:env gen       # typed key names: EnvKeys.apiUrl
+dart run device_safety_info:env scan --staged  # secrets about to be committed
+dart run device_safety_info:env audit build/app/outputs/flutter-apk/app-release.apk  # nothing readable?
+dart run device_safety_info:env keys      # server keys (KEK, refresh signing key)
+dart run device_safety_info:env seal --server <url> --out <file>  # CI: build seal, no KEK in CI
+dart run device_safety_info:env rotate    # new KEK and rotation steps
+```
+
+See [Secure configuration](docs/advanced.md#secure-configuration) for the details and the limits.
+
 ## Settings: how strict checks are
 
-Each check finds **high** (strong) and **low** (weak) signs. The policy decides what counts:
+Each check finds **high**, **medium** and **low** signs. Choose how strict to be, for all checks
+or per check:
 
-| Policy | Detected when |
-|---|---|
-| `standard` (default) | a high sign is found |
-| `strict` | any sign is found |
-| `off` | never (the check doesn't run) |
+| Policy | Detected when | Use it for |
+|---|---|---|
+| `light` (default) | a **high** sign is found: only what a root tool, Frida or an emulator leaves | no genuine phone blocked |
+| `standard` | a **medium** or **high** sign is found: adds hints like an executable `su`, a writable `/system`, an x86-only CPU | stronger checks; some budget phones and Chromebooks are blocked |
+| `strict` | any sign is found | maximum security; expect normal phones to be blocked |
+| `off` | never (the check doesn't run) | |
 
 ```dart
 await DeviceSafety.initialize(DeviceSafetyConfig(
-  policies: {CheckType.vpn: .strict, CheckType.developerMode: .off},
+  defaultPolicy: .light,                     // the default
+  policies: {CheckType.root: .standard, CheckType.vpn: .strict, CheckType.developerMode: .off},
   failModes: {CheckType.root: .closed}, // if the root check errors, treat it as detected
 ));
 ```
@@ -569,8 +649,8 @@ debugging is on".
 
 ### When a user is wrongly blocked
 
-Only evidence that needs a root tool or an emulator is high risk, so the standard policy
-doesn't block genuine phones. If a user is still blocked, the signal ids say why. Log them
+Only evidence that needs a root tool or an emulator is high risk, so the default `light` policy
+doesn't block genuine phones (`standard` and `strict` can). If a user is still blocked, the signal ids say why. Log them
 whenever you block, so the next report includes the cause:
 
 ```dart
@@ -633,6 +713,8 @@ flutter run
 - Results are cached for 30 seconds and dropped when the app returns to the foreground. Pass
   `refresh: true` to run a check again.
 - Checks that don't exist on a platform return `unsupported` instead of a wrong answer.
+- The package never closes your app. If you decide to, call `DeviceSafety.terminateApp()`.
+  On iOS this exits the process, which Apple discourages, so prefer blocking the screen.
 
 ## Learn more
 

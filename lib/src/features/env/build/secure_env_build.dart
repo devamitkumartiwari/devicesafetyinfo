@@ -27,6 +27,7 @@ final class SecureEnvSettings {
     this.sealFile,
     this.refreshPublicKey,
     this.signer,
+    this.flavor = '',
   });
 
   /// Reads the `secure_env` map. [base] is the folder of the pubspec that defines it. [os] is
@@ -50,6 +51,7 @@ final class SecureEnvSettings {
       'bind_app_id',
       'bind_signer',
       'remote',
+      'flavor',
     };
     for (final k in defines.keys) {
       if (!known.contains(k)) {
@@ -60,6 +62,13 @@ final class SecureEnvSettings {
     if (file is! String) bad('"file" must be a path.');
     final schema = defines['schema'];
     if (schema != null && schema is! String) bad('"schema" must be a path.');
+    final flavor = defines['flavor'] ?? '';
+    if (flavor is! String || (flavor.isNotEmpty && !isValidFlavor(flavor))) {
+      bad(
+        '"flavor" must be the flavor name you build with (--flavor), using letters, '
+        'digits, "_" or "-".',
+      );
+    }
     final guardName = defines['guard'] ?? 'standard';
     final guard = guardName is String ? EnvGuard.tryParse(guardName) : null;
     if (guard == null) bad('"guard" must be none, standard or strict.');
@@ -148,6 +157,7 @@ final class SecureEnvSettings {
       sealFile: sealFile,
       refreshPublicKey: refreshKey,
       signer: signer,
+      flavor: flavor,
     );
   }
 
@@ -184,6 +194,10 @@ final class SecureEnvSettings {
   /// team id (iOS). Read by native code at runtime; a re-signed app can't decrypt.
   final Uint8List? signer;
 
+  /// The Flutter flavor this file is for ('' = any). The app refuses to open the bundle when
+  /// it runs as another flavor, so one client's secrets can't ship in another client's app.
+  final String flavor;
+
   static const _example = '''
 Example:
   hooks:
@@ -191,6 +205,7 @@ Example:
       device_safety_info:
         secure_env:
           file: secrets/app.env        # not listed under flutter: assets
+          flavor: clientA              # optional; switch with `env use <flavor>`
           schema: env.schema.yaml      # optional
           guard: standard              # none | standard | strict
           bind_app_id: com.example.app # optional
@@ -349,9 +364,15 @@ SecureEnvBuild buildSecureEnv(
     refreshPublicKey: settings.refreshPublicKey,
     codeHash: codeHash,
     signer: settings.signer,
+    flavor: settings.flavor,
   );
   return SecureEnvBuild(builder.emitC(bundle), deps, resolved.values.length);
 }
+
+/// Whether [name] can be a `secure_env: flavor:` value: letters, digits, `_` and `-`, starting
+/// with a letter or digit (Android flavor and iOS scheme names).
+bool isValidFlavor(String name) =>
+    RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$').hasMatch(name);
 
 /// Fails when [envFile] is also listed under `flutter: assets:`, which would ship it as
 /// readable text next to the encrypted copy.

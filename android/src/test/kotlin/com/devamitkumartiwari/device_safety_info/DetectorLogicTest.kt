@@ -300,14 +300,16 @@ class DeveloperModeSignalsTest {
 
     @Test
     fun everyCombinationReportsEachEnabledSettingAsHighRisk() {
-        for (dev in listOf(false, true)) for (usb in listOf(false, true)) for (wifi in listOf(false, true)) {
-            val ids = PostureReports.developerModeSignals(dev, usb, wifi)
+        for (dev in listOf(false, true)) for (usb in listOf(false, true)) for (wifi in listOf(false, true))
+        for (cable in listOf(false, true)) {
+            val ids = PostureReports.developerModeSignals(dev, usb, wifi, cable)
             val expected = listOfNotNull(
                 "developer_mode.enabled".takeIf { dev },
                 "developer_mode.adb_enabled".takeIf { usb },
                 "developer_mode.adb_wifi_enabled".takeIf { wifi },
+                "developer_mode.usb_connected".takeIf { cable },
             )
-            assertEquals(expected, ids.map { it.id }, "dev=$dev usb=$usb wifi=$wifi")
+            assertEquals(expected, ids.map { it.id }, "dev=$dev usb=$usb wifi=$wifi cable=$cable")
             assertTrue(ids.all { it.highRisk })
         }
     }

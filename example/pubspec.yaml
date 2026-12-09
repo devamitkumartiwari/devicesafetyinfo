@@ -2,7 +2,7 @@
 name: device_safety_info_example
 description: Demonstrates how to use the device_safety_info plugin.
 publish_to: 'none'
-version: 2.2.1+1
+version: 2.3.0+1
 
 environment:
   sdk: ^3.14.0

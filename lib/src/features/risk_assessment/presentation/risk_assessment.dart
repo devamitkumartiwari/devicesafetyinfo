@@ -36,6 +36,13 @@ final class RiskFlag {
         '(Settings › About phone) to show it, turn this off, then turn Developer options off.';
     final specific = switch (result.type) {
       CheckType.developerMode
+          when keys.contains('developer_mode.usb_connected') =>
+        (
+          'A computer is connected with USB debugging',
+          'A computer connected by cable can install, inspect and control apps. Unplug the '
+              'cable, or turn off USB debugging in Settings › Developer options.$fixHidden',
+        ),
+      CheckType.developerMode
           when keys.contains('developer_mode.adb_wifi_enabled') =>
         (
           'Wireless debugging is on',

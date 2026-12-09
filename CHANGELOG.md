@@ -1,10 +1,19 @@
+## 2.3.0
+
+* **Env flavor lock:** add `flavor: clientA` under `secure_env`. The app then refuses to open
+  that config in any other flavor, so one client's secrets can't ship in another client's app.
+  Flavor names ignore case (`sharafexchange` on Android = `sharafExchange` on iOS).
+* **New CLI command:** `dart run device_safety_info:env use clientB` switches to that flavor's
+  env file and locks it. `env doctor` shows the locked flavor.
+* **New Android signal `developer_mode.usb_connected`:** a computer is plugged in by cable with
+  USB debugging on. To block only a live connection, lower `developer_mode.adb_enabled`.
+* Existing apps need no changes.
+
 ## 2.2.1
 
-* Fix: apps using 2.2.0 failed to build because the build hook's env files were missing
-  from the package. Upgrade from 2.2.0 to 2.2.1.
-* Fix: Android release builds failed in R8 (missing `com.google.android.gms.tasks` classes)
-  when the app didn't add the optional Play Integrity library.
-* Docs: the README now says the plugin needs Android `compileSdk` 37.
+* **Fix:** apps on 2.2.0 failed to build (files were missing from the package). Upgrade to 2.2.1.
+* **Fix:** Android release builds failed in R8 when the app didn't add Play Integrity.
+* **Docs:** the README now says Android `compileSdk` 37 is needed.
 
 ## 2.2.0
 

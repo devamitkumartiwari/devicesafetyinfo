@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show appFlavor;
 
 import '../../../core/platform/generated/device_safety_api.g.dart' as api;
 import '../../../core/result/check_type.dart';
@@ -89,6 +90,10 @@ final class SecureEnv with EnvValueReader implements EnvReader, SecretReader {
   /// data or the app was modified (or the application id doesn't match), and
   /// [EnvRemoteException] when the server can't be reached or refuses.
   ///
+  /// When the build is locked to a flavor (`secure_env: flavor:`), the app must run as that
+  /// flavor, ignoring case: [flavor] (default: the Flutter flavor, `appFlavor`). Otherwise it throws
+  /// [EnvMisconfiguredException], so one flavor's secrets never run in another flavor's app.
+  ///
   /// While open, the fast guard checks are repeated every [guardInterval] (`null` turns this
   /// off); when one fires, the key is wiped and reads throw [EnvGuardRefusedException] until
   /// the app opens the config again. Refusals and integrity failures are also reported on
@@ -102,6 +107,7 @@ final class SecureEnv with EnvValueReader implements EnvReader, SecretReader {
     RemoteKeyConfig? remote,
     Duration? guardInterval = const Duration(seconds: 30),
     EnvBiometricPrompt? biometricPrompt,
+    String? flavor,
     @visibleForTesting SecureEnvNative? native,
   }) async {
     final backend = native ?? const SecureEnvFfi();
@@ -157,6 +163,7 @@ final class SecureEnv with EnvValueReader implements EnvReader, SecretReader {
     }
     _check(result.code, result.fired);
 
+    _checkFlavor(backend, flavor ?? appFlavor);
     final (public, secret, biometric) = _manifest(backend, '\u0000keys');
     return SecureEnv._(
       backend,
@@ -168,6 +175,32 @@ final class SecureEnv with EnvValueReader implements EnvReader, SecretReader {
       biometricPrompt: biometricPrompt,
       guardMask: mask,
       guardInterval: native == null ? guardInterval : null,
+    );
+  }
+
+  /// Refuses a bundle sealed for another flavor. The entry name matches `envFlavorName` in
+  /// build/secure_bundle.dart; builds without `flavor:` don't have it.
+  static void _checkFlavor(SecureEnvNative backend, String? running) {
+    final sealed = backend.get('\u0000flavor');
+    if (sealed.code == EnvNativeCode.notFound) return;
+    _check(sealed.code, sealed.fired);
+    final built = utf8.decode(sealed.value!);
+    final current = running ?? '';
+    // Ignoring case: Android and iOS can spell one flavor differently (an Android flavor
+    // `sharafexchange`, an iOS scheme `sharafExchange`).
+    if (built.toLowerCase() == current.toLowerCase()) return;
+    backend.close();
+    throw EnvMisconfiguredException(
+      current.isEmpty
+          ? 'This secure config was built for flavor "$built", but the app runs without a '
+                'flavor.'
+          : 'This secure config was built for flavor "$built", but the app runs as flavor '
+                '"$current".',
+      hint: current.isEmpty
+          ? 'Build with --flavor $built, or run `dart run device_safety_info:env use <flavor>` '
+                'for the flavor you build.'
+          : 'Run `dart run device_safety_info:env use $current`, then build again with '
+                '--flavor $current.',
     );
   }
 

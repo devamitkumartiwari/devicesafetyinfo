@@ -298,6 +298,12 @@ int doctorCommand(EnvProject project, Console c) {
       if (errors.isEmpty) {
         c.ok('$name parses (${resolved.values.length} keys).');
       }
+      if (secure.flavor.isNotEmpty) {
+        c.ok(
+          'Locked to flavor "${secure.flavor}": build with --flavor ${secure.flavor} '
+          '(switch with `env use <flavor>`).',
+        );
+      }
       if (schema != null) {
         final problems = schema.validate(
           resolved.values,
@@ -891,6 +897,118 @@ int initCommand(EnvProject project, Console c, InitOptions o) {
       '  4. Check the setup any time: dart run device_safety_info:env doctor',
     );
   return c.exitCode;
+}
+
+/// `env use <flavor>`: points `secure_env` at [flavor]'s env file and locks the build to that
+/// flavor, so the app refuses to open the config under any other flavor.
+///
+/// The file is [file] if given; otherwise the current file name with the flavor swapped in
+/// (`config.clientA.env` → `config.clientB.env`, `config.env` → `config.clientB.env`).
+int useCommand(EnvProject project, Console c, String flavor, {String? file}) {
+  if (!isValidFlavor(flavor)) {
+    c.error(
+      '"$flavor" is not a flavor name.',
+      fix: 'Use the name you build with (--flavor): letters, digits, "_" or "-".',
+    );
+    return c.exitCode;
+  }
+  final defines = project.secureDefines;
+  if (defines == null && file == null) {
+    c.error(
+      'Secure env is not set up in pubspec.yaml.',
+      fix:
+          'Pass the file to set it up (`env use $flavor --file <path>`), or run '
+          '`dart run device_safety_info:env init --secure`.',
+    );
+    return c.exitCode;
+  }
+  final current = defines == null
+      ? file
+      : defines is Map
+      ? defines['file'] ?? 'config.env'
+      : defines;
+  final currentFlavor = defines is Map ? defines['flavor'] : null;
+  if (current is! String) {
+    c.error('secure_env "file" in pubspec.yaml is not a path.');
+    return c.exitCode;
+  }
+  final oldFlavor = currentFlavor is String ? currentFlavor : '';
+  final candidates = [
+    ?file,
+    if (file == null) ...[
+      flavorFileName(current, oldFlavor, flavor),
+      // No flavor set yet, but the file may already be one (config.clientA.env).
+      if (oldFlavor.isEmpty) ?_swapLastPart(current, flavor),
+    ],
+  ];
+  final target = candidates.firstWhere(
+    (f) => File('${project.root.path}/$f').existsSync(),
+    orElse: () => candidates.first,
+  );
+  if (!File('${project.root.path}/$target').existsSync()) {
+    c.error(
+      '$target does not exist.',
+      fix: 'Create it with the values for $flavor, or pass --file <path>.',
+    );
+    return c.exitCode;
+  }
+
+  final editor = YamlEditor(project.pubspecText);
+  const path = ['hooks', 'user_defines', 'device_safety_info', 'secure_env'];
+  if (defines is Map) {
+    editor
+      ..update([...path, 'file'], target)
+      ..update([...path, 'flavor'], flavor);
+  } else {
+    _setPath(editor, path, {'file': target, 'flavor': flavor});
+  }
+  if (editor.toString() != project.pubspecText) {
+    project.pubspecFile.writeAsStringSync(editor.toString());
+  }
+  c
+    ..ok('secure_env now uses $target, locked to flavor "$flavor".')
+    ..line()
+    ..line('Build with --flavor $flavor, e.g.:')
+    ..line('  flutter build apk --flavor $flavor')
+    ..line(
+      'Built as any other flavor, the app refuses to open this config '
+      '(EnvMisconfiguredException).',
+    );
+  return c.exitCode;
+}
+
+/// `config.clientA.env` → `config.<flavor>.env`; `null` when the name has no middle part.
+String? _swapLastPart(String path, String flavor) {
+  final slash = path.lastIndexOf('/');
+  final parts = path.substring(slash + 1).split('.');
+  if (parts.length < 3 || parts.first.isEmpty) return null;
+  parts[parts.length - 2] = flavor;
+  return '${path.substring(0, slash + 1)}${parts.join('.')}';
+}
+
+/// [path] with its flavor part replaced: drops `.<oldFlavor>` from the file name, then adds
+/// `.<flavor>` before the extension.
+String flavorFileName(String path, String oldFlavor, String flavor) {
+  final slash = path.lastIndexOf('/');
+  final dir = path.substring(0, slash + 1);
+  var name = path.substring(slash + 1);
+  if (oldFlavor.isNotEmpty) {
+    final marker = '.$oldFlavor';
+    final i = name.lastIndexOf(marker);
+    final end = i + marker.length;
+    if (i > 0 && (end == name.length || name[end] == '.')) {
+      name = name.substring(0, i) + name.substring(end);
+    } else if (name.toLowerCase() == oldFlavor.toLowerCase() ||
+        name.toLowerCase().startsWith('${oldFlavor.toLowerCase()}.')) {
+      // A file named after the flavor itself: secure/clientA.env → secure/clientB.env.
+      return '$dir$flavor${name.substring(oldFlavor.length)}';
+    }
+  }
+  final dot = name.lastIndexOf('.');
+  name = dot <= 0
+      ? '$name.$flavor'
+      : '${name.substring(0, dot)}.$flavor${name.substring(dot)}';
+  return '$dir$name';
 }
 
 Object? _readPath(YamlEditor editor, List<Object> path) {

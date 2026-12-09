@@ -40,7 +40,8 @@ abstract final class AppEnv {
   /// Loads config, choosing the mode for you:
   ///
   /// * **Secure** when the app was built with `secure_env` (Android/iOS): opens [SecureEnv]
-  ///   with [guard].
+  ///   with [guard]. A build locked to a flavor (`secure_env: flavor:`) only opens when the
+  ///   app runs as that flavor ([profile], default: the Flutter flavor).
   /// * **Plain** otherwise: loads [asset] (default `config.env`), the [profile] file (default:
   ///   the Flutter flavor), [overrides] and [mergeWith], as [Env.load] does, checked against
   ///   [schemaAsset] if given.
@@ -64,7 +65,9 @@ abstract final class AppEnv {
   }) async {
     _remote = remote;
     if (preferSecure && SecureEnv.isAvailable) {
-      return _setInstance(await SecureEnv.open(guard: guard, remote: remote));
+      return _setInstance(
+        await SecureEnv.open(guard: guard, remote: remote, flavor: profile),
+      );
     }
     return _setInstance(
       await Env.load(

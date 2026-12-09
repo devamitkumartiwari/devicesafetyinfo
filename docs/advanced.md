@@ -225,7 +225,7 @@ property value, a library or a package name).
 | `hooking` | `hooking.frida_maps`, `hooking.frida_threads`, `hooking.frida_fds`, `hooking.frida_port`, `hooking.frida_server`, `hooking.text_patched` (libc code differs from disk: an inline hook), `hooking.framework_mapped` (LSPosed, EdXposed, Riru, Zygisk modules, Shamiko in memory), `hooking.xposed_class`, `hooking.stack_frame`, `hooking.system_library`, `hooking.dyld_injection`, iOS `hooking.<check>` | `hooking.inline_hook_library` (ShadowHook in a system folder) | `hooking.rwx_library` (a library mapped writable and executable outside system and app paths), `hooking.ios_app_on_mac` |
 | `debugger` | `debugger.attached`, `debugger.traced` | | `debugger.debuggable_build` |
 | `tampering` | `tampering.signature_mismatch`, `tampering.signature_unreadable` (Android), `tampering.team_id_mismatch` (iOS) | | `tampering.provisioning_profile` (iOS) |
-| `developerMode` | `developer_mode.enabled`, `developer_mode.adb_enabled` (USB debugging), `developer_mode.adb_wifi_enabled` (Wireless debugging, Android 11+) | | |
+| `developerMode` | `developer_mode.enabled`, `developer_mode.adb_enabled` (USB debugging), `developer_mode.adb_wifi_enabled` (Wireless debugging, Android 11+), `developer_mode.usb_connected` (a computer attached by cable with USB debugging on, right now) | | |
 | `screenLock` | `screen_lock.none` | | |
 | `storeInstall` | | | `store_install.unknown_installer` |
 | `externalStorage` | | | `external_storage.installed` |
@@ -485,6 +485,7 @@ hooks:
       secure_env:
         file: secrets/app.env            # don't also list it under flutter: assets
         schema: env.schema.yaml
+        flavor: clientA                  # only opens when the app runs as this flavor
         guard: standard                  # none | standard | strict (a minimum)
         bind_app_id: com.example.app     # only this application id can decrypt (or {android, ios})
         bind_signer:                     # only your signing identity can decrypt
@@ -494,6 +495,22 @@ hooks:
           seal_file: /tmp/ci/env.seal    # or kek_file:, written by CI, never in git
           refresh_public_key: <hex>
 ```
+
+**Flavors.** The build can't see which flavor is being built (Flutter doesn't tell build
+hooks), so the file is chosen in `pubspec.yaml`. `flavor:` makes a wrong choice impossible to
+ship unnoticed: the flavor is sealed into the build, and `SecureEnv.open` / `AppEnv.init` throw
+`EnvMisconfiguredException` when the app runs as any other flavor (or without one). Names
+match ignoring case, so an Android flavor `sharafexchange` and an iOS scheme `sharafExchange`
+are the same flavor. Switch
+before each build, locally or in CI:
+
+```sh
+dart run device_safety_info:env use clientB   # file: config.clientB.env, flavor: clientB
+flutter build apk --flavor clientB
+```
+
+`env use` swaps the flavor part of the file name (`--file` to pick another file). The check
+runs in Dart at startup; the native `DsiEnv` readers don't repeat it.
 
 What the build does:
 
@@ -565,7 +582,7 @@ Some legitimate setups trigger a check. If one applies to your app, lower that s
 |---|---|---|
 | An SDK that inline-hooks libc (some APM and crash SDKs built on ShadowHook) | `hooking.text_patched` | it rewrites libc code in memory, like Frida does |
 | Another protection SDK that `ptrace`s its own process | `debugger.traced` | the process has a tracer |
-| Debug and test builds | `developer_mode.enabled`, `developer_mode.adb_enabled`, `developer_mode.adb_wifi_enabled`, `debugger.debuggable_build` | expected while developing; easiest is `policies: {if (!kReleaseMode) CheckType.developerMode: .off}` |
+| Debug and test builds | `developer_mode.enabled`, `developer_mode.adb_enabled`, `developer_mode.adb_wifi_enabled`, `developer_mode.usb_connected`, `debugger.debuggable_build` | expected while developing; easiest is `policies: {if (!kReleaseMode) CheckType.developerMode: .off}` |
 
 ## Android setup
 

@@ -112,6 +112,21 @@ void main() {
     expect(out[6], 'get -4 0 0 ');
   }, skip: skip);
 
+  test('the C runtime reads the sealed flavor entry', () {
+    final b = SecureBundleBuilder();
+    final exe = _compile(dir, b.seal(values, flavor: 'clientA'), b);
+    expect(_run(exe, ['open', '0', '', 'getx', _hex(envFlavorName)]), [
+      'open 0 0',
+      'getx 7 0 0 ${_hex('clientA')}',
+    ]);
+    final b2 = SecureBundleBuilder();
+    final plain = _compile(dir, b2.seal(values), b2);
+    expect(_run(plain, ['open', '0', '', 'getx', _hex(envFlavorName)]), [
+      'open 0 0',
+      'getx -4 0 0 ',
+    ]);
+  }, skip: skip);
+
   test('reading before open or after close is refused', () {
     final b = SecureBundleBuilder();
     final exe = _compile(dir, b.seal(values), b);

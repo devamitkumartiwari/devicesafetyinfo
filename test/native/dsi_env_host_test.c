@@ -5,6 +5,7 @@
 // Usage: dsi_env_host_test <command>...
 //   open <guard_mask> <binding>   prints "open <code> <fired>"
 //   get <name>                    prints "get <code> <flags> <fired> <hex value>"
+//   getx <hex name>               the same for a name given in hex (e.g. "\0flavor")
 //   close                         prints "close"
 //   info                          prints "info <bits>"
 //   signals <bits>                makes the fake guard report <bits> from now on
@@ -117,6 +118,16 @@ static int run(int argc, char** argv) {
       for (int32_t k = 0; k < code; k++) printf("%02x", out[k]);
       printf("\n");
       if (out != small) free(out);
+    } else if (strcmp(argv[i], "getx") == 0 && i + 1 < argc) {
+      uint32_t name_len = 0;
+      uint8_t* name = unhex_alloc(argv[++i], &name_len);
+      uint8_t buf[256];
+      uint32_t flags = 0, fired = 0;
+      int32_t code = dsi_env_get(name, name_len, buf, sizeof buf, &flags, &fired);
+      printf("getx %d %u %u ", code, flags, fired);
+      for (int32_t k = 0; k < code && k < (int32_t)sizeof buf; k++) printf("%02x", buf[k]);
+      printf("\n");
+      free(name);
     } else if (strcmp(argv[i], "signals") == 0 && i + 1 < argc) {
       g_override = 1;
       g_signals = (uint32_t)strtoul(argv[++i], NULL, 0);

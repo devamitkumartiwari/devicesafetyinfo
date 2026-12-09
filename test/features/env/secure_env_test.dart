@@ -335,6 +335,66 @@ void main() {
       expect(env.toString(), isNot(contains('sk_live')));
     });
 
+    test('flavor lock: opens only as the flavor it was built for', () async {
+      final bundle = SecureBundleBuilder().seal({
+        'API_URL': 'https://a.example.com',
+      }, flavor: 'clientA');
+      expect(bundle.read(envFlavorName), 'clientA');
+      // The hidden entry is not a key.
+      final env = await SecureEnv.open(
+        native: BundleNative(bundle),
+        flavor: 'clientA',
+      );
+      expect(env.keys, {'API_URL'});
+
+      final other = BundleNative(bundle);
+      await expectLater(
+        SecureEnv.open(native: other, flavor: 'clientB'),
+        throwsA(
+          isA<EnvMisconfiguredException>()
+              .having((e) => e.message, 'message', contains('"clientA"'))
+              .having((e) => e.message, 'message', contains('"clientB"'))
+              .having((e) => e.hint, 'hint', contains('env use clientB')),
+        ),
+      );
+      // Refused builds are closed again (the key is wiped).
+      expect(other.info() & EnvNativeInfo.open, 0);
+      // No flavor at all (built without --flavor; appFlavor is null in tests).
+      await expectLater(
+        SecureEnv.open(native: BundleNative(bundle)),
+        throwsA(
+          isA<EnvMisconfiguredException>()
+              .having((e) => e.message, 'message', contains('without a flavor'))
+              .having((e) => e.hint, 'hint', contains('--flavor clientA')),
+        ),
+      );
+    });
+
+    test('flavor lock ignores case (Android flavor vs iOS scheme)', () async {
+      final bundle = SecureBundleBuilder().seal({
+        'A': '1',
+      }, flavor: 'sharafexchange');
+      await SecureEnv.open(
+        native: BundleNative(bundle),
+        flavor: 'sharafExchange',
+      );
+      await SecureEnv.open(
+        native: BundleNative(bundle),
+        flavor: 'sharafexchange',
+      );
+      await expectLater(
+        SecureEnv.open(native: BundleNative(bundle), flavor: 'cityExchange'),
+        throwsA(isA<EnvMisconfiguredException>()),
+      );
+    });
+
+    test('builds without a flavor lock open under any flavor', () async {
+      final bundle = seal();
+      expect(bundle.read(envFlavorName), isNull);
+      await SecureEnv.open(native: BundleNative(bundle), flavor: 'anything');
+      await SecureEnv.open(native: BundleNative(bundle));
+    });
+
     test('bound builds need the right application id', () async {
       final bundle = seal(binding: 'com.example.app');
       await SecureEnv.open(
@@ -512,6 +572,39 @@ void main() {
         () => SecureEnvSettings.fromDefines({'guard': 'max'}, base(), 'ios'),
         throwsA(isA<EnvMisconfiguredException>()),
       );
+    });
+
+    test('settings: flavor', () {
+      expect(
+        SecureEnvSettings.fromDefines(
+          <String, Object?>{},
+          base(),
+          'ios',
+        ).flavor,
+        '',
+      );
+      expect(
+        SecureEnvSettings.fromDefines(
+          {'file': 'config.clientA.env', 'flavor': 'clientA'},
+          base(),
+          'android',
+        ).flavor,
+        'clientA',
+      );
+      for (final bad in ['client A', '-x', 'a/b', 42]) {
+        expect(
+          () => SecureEnvSettings.fromDefines({'flavor': bad}, base(), 'ios'),
+          throwsA(
+            isA<EnvMisconfiguredException>().having(
+              (e) => e.message,
+              'message',
+              contains('"flavor"'),
+            ),
+          ),
+          reason: '$bad',
+        );
+      }
+      expect(isValidFlavor('client_b-2'), isTrue);
     });
 
     test('builds C from the env file and records dependencies', () {

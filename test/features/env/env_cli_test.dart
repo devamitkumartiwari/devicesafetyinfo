@@ -94,7 +94,7 @@ name: my_app
 dependencies:
   flutter:
     sdk: flutter
-  device_safety_info: ^2.2.1
+  device_safety_info: ^2.3.0
 flutter:
   uses-material-design: true
 ''';
@@ -148,6 +148,104 @@ flutter:
       final (_, out) = await run(['init', '--plain', '--yes', '--git-hook']);
       expect(out, contains('A different pre-commit hook exists'));
       expect(read('.git/hooks/pre-commit'), contains('my-linter'));
+    });
+  });
+
+  group('use', () {
+    Map<dynamic, dynamic> secureEnv() =>
+        (((loadYaml(read('pubspec.yaml')) as Map)['hooks']
+                    as Map)['user_defines']
+                as Map)['device_safety_info']['secure_env']
+            as Map;
+
+    test('switches the file and locks the flavor', () async {
+      write('pubspec.yaml', pubspec);
+      await run(['init', '--secure', '--yes']);
+      write('secrets/app.clientA.env', 'API_URL=https://a.example.com\n');
+      write('secrets/app.clientB.env', 'API_URL=https://b.example.com\n');
+
+      var (code, out) = await run(['use', 'clientA']);
+      expect(code, 0, reason: out);
+      expect(secureEnv(), {
+        'file': 'secrets/app.clientA.env',
+        'schema': 'env.schema.yaml',
+        'flavor': 'clientA',
+      });
+      expect(out, contains('flutter build apk --flavor clientA'));
+
+      (code, out) = await run(['use', 'clientB']);
+      expect(code, 0, reason: out);
+      expect(secureEnv()['file'], 'secrets/app.clientB.env');
+      expect(secureEnv()['flavor'], 'clientB');
+      // Other settings and the rest of the pubspec are kept.
+      expect(secureEnv()['schema'], 'env.schema.yaml');
+      expect(read('pubspec.yaml'), contains('uses-material-design: true'));
+
+      final (doctorCode, doctor) = await run(['doctor']);
+      expect(doctor, contains('Locked to flavor "clientB"'));
+      expect(doctorCode, isNot(64));
+    });
+
+    test('--file, the short form, and helpful errors', () async {
+      write('pubspec.yaml', pubspec);
+      var (code, out) = await run(['use', 'clientA']);
+      expect(code, 1);
+      expect(out, contains('env init --secure'));
+      expect(out, contains('--file'));
+
+      // With --file, `use` sets secure env up itself.
+      write('secure/a.env', 'A=1\n');
+      (code, out) = await run(['use', 'clientA', '--file', 'secure/a.env']);
+      expect(code, 0, reason: out);
+      expect(secureEnv(), {'file': 'secure/a.env', 'flavor': 'clientA'});
+
+      write(
+        'pubspec.yaml',
+        '$pubspec'
+            'hooks:\n  user_defines:\n    device_safety_info:\n'
+            '      secure_env: config.env\n',
+      );
+      (code, out) = await run(['use', 'clientA']);
+      expect(code, 1);
+      expect(out, contains('config.clientA.env does not exist'));
+      expect(out, contains('--file'));
+
+      write('keys/a.env', 'A=1\n');
+      (code, out) = await run(['use', 'clientA', '--file', 'keys/a.env']);
+      expect(code, 0, reason: out);
+      expect(secureEnv(), {'file': 'keys/a.env', 'flavor': 'clientA'});
+
+      (code, out) = await run(['use', 'client A']);
+      expect(code, 1);
+      expect(out, contains('is not a flavor name'));
+      (code, out) = await run(['use']);
+      expect(code, 64);
+    });
+
+    test('a flavor file set before any lock is recognised', () async {
+      write(
+        'pubspec.yaml',
+        '$pubspec'
+            'hooks:\n  user_defines:\n    device_safety_info:\n'
+            '      secure_env:\n        file: config.clientA.env\n',
+      );
+      write('config.clientA.env', 'A=1\n');
+      write('config.clientB.env', 'A=2\n');
+      final (code, out) = await run(['use', 'clientB']);
+      expect(code, 0, reason: out);
+      expect(secureEnv(), {'file': 'config.clientB.env', 'flavor': 'clientB'});
+    });
+
+    test('flavorFileName swaps the flavor part', () {
+      expect(flavorFileName('config.env', '', 'b'), 'config.b.env');
+      expect(flavorFileName('s/app.a.env', 'a', 'b'), 's/app.b.env');
+      expect(flavorFileName('s/app.env', 'a', 'b'), 's/app.b.env');
+      expect(flavorFileName('.env', '', 'b'), '.env.b');
+      expect(flavorFileName('a.env.a', 'a', 'b'), 'a.b.env');
+      expect(
+        flavorFileName('secure/sharafexchange.env', 'sharafexchange', 'casmex'),
+        'secure/casmex.env',
+      );
     });
   });
 

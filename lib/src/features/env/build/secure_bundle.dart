@@ -12,6 +12,7 @@
 //   entry   = ChaCha20-Poly1305 (RFC 8439, 96-bit random nonce) of utf8(value)
 // Key names never appear: only their tags. The manifest entry (name "\0keys") lists every
 // key with its flags, so the runtime can enumerate keys and check that the key is right.
+// An optional "\0flavor" entry names the flavor the bundle was built for.
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -35,6 +36,10 @@ const int envFlagBiometric = 8;
 
 /// The manifest's name; can't clash with a real key (keys never contain NUL).
 const String envManifestName = '\u0000keys';
+
+/// The entry holding the Flutter flavor the bundle was built for (`secure_env: flavor:`).
+/// Only present when a flavor was set; the app refuses to open the bundle under another one.
+const String envFlavorName = '\u0000flavor';
 
 final Uint8List _domain = ascii.encode('dsi.env.v1');
 final Uint8List _namePrefix = Uint8List.fromList([...ascii.encode('name'), 0]);
@@ -458,7 +463,8 @@ final class SecureBundleBuilder {
   ///
   /// With [serverKek] (32 bytes) the bundle can only be opened with a server part that the
   /// app's server releases (remote tier). [refreshPublicKey] (Ed25519, 32 bytes) enables
-  /// signed refresh bundles.
+  /// signed refresh bundles. A non-empty [flavor] is sealed too: the app checks it against the
+  /// flavor it runs as.
   SecureBundle seal(
     Map<String, String> values, {
     Set<String> secretKeys = const {},
@@ -470,6 +476,7 @@ final class SecureBundleBuilder {
     Uint8List? refreshPublicKey,
     Uint8List? codeHash,
     Uint8List? signer,
+    String flavor = '',
   }) {
     if (signer != null && (signer.isEmpty || signer.length > 64)) {
       throw ArgumentError.value(
@@ -573,6 +580,7 @@ final class SecureBundleBuilder {
     ].join('\n');
     final entries = <SealedEntry>[
       sealOne(envManifestName, manifest, envFlagManifest),
+      if (flavor.isNotEmpty) sealOne(envFlavorName, flavor, envFlagManifest),
       for (final MapEntry(:key, :value) in values.entries)
         sealOne(key, value, flagsOf(key)),
       // Decoys look like entries but have random tags and content.

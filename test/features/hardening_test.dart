@@ -36,6 +36,7 @@ void main() {
       'developer_mode.enabled',
       'developer_mode.adb_enabled',
       'developer_mode.adb_wifi_enabled',
+      'developer_mode.usb_connected',
     ]) {
       test('$id is detected under the default policy', () async {
         f.posture.reports['developerMode'] = report([high(id)]);
@@ -205,6 +206,38 @@ void main() {
       expect(wifi.title, 'Wireless debugging is on');
       expect(wifi.description, contains('Build number'));
       expect(wifi.signals.single.id, 'developer_mode.adb_wifi_enabled');
+      expect(
+        (await flagFor([
+          high('developer_mode.adb_enabled'),
+          high('developer_mode.usb_connected'),
+        ])).title,
+        'A computer is connected with USB debugging',
+      );
+    });
+
+    test('block only a live USB connection: lower adb_enabled', () async {
+      make(
+        DeviceSafetyConfig(
+          signalOverrides: {'developer_mode.adb_enabled': RiskLevel.low},
+        ),
+      );
+      f.posture.reports['developerMode'] = report([
+        high('developer_mode.adb_enabled'),
+      ]);
+      expect(
+        (await DeviceSafety.posture.developerMode.check(refresh: true))
+            .detected,
+        isFalse,
+      );
+      f.posture.reports['developerMode'] = report([
+        high('developer_mode.adb_enabled'),
+        high('developer_mode.usb_connected'),
+      ]);
+      expect(
+        (await DeviceSafety.posture.developerMode.check(refresh: true))
+            .detected,
+        isTrue,
+      );
     });
 
     test('a debuggable build is not called an attached debugger', () async {

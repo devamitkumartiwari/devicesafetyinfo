@@ -298,10 +298,22 @@ int doctorCommand(EnvProject project, Console c) {
       if (errors.isEmpty) {
         c.ok('$name parses (${resolved.values.length} keys).');
       }
+      if (secure.selectionFile != null) {
+        c.ok(
+          'File chosen with `env use` (kept in .dart_tool/, not committed): $name.',
+        );
+      }
       if (secure.flavor.isNotEmpty) {
         c.ok(
           'Locked to flavor "${secure.flavor}": build with --flavor ${secure.flavor} '
           '(switch with `env use <flavor>`).',
+        );
+      }
+      if (secure.environment.isNotEmpty) {
+        c.ok(
+          'Locked to environment "${secure.environment}": the app passes it with '
+          "AppEnv.init(environment: '${secure.environment}')"
+          '${secure.requireEnvironment ? ' (required)' : ''}.',
         );
       }
       if (schema != null) {
@@ -904,15 +916,38 @@ int initCommand(EnvProject project, Console c, InitOptions o) {
 ///
 /// The file is [file] if given; otherwise the current file name with the flavor swapped in
 /// (`config.clientA.env` → `config.clientB.env`, `config.env` → `config.clientB.env`).
-int useCommand(EnvProject project, Console c, String flavor, {String? file}) {
-  if (!isValidFlavor(flavor)) {
-    c.error(
-      '"$flavor" is not a flavor name.',
-      fix: 'Use the name you build with (--flavor): letters, digits, "_" or "-".',
-    );
-    return c.exitCode;
+///
+/// When the pubspec file uses `{flavor}` / `{environment}` (e.g.
+/// `secure/{flavor}.{environment}.env`), only the selection in `.dart_tool/` is written and
+/// pubspec.yaml is left unchanged. [environment] also locks the build to that environment.
+int useCommand(
+  EnvProject project,
+  Console c,
+  String flavor, {
+  String? file,
+  String? environment,
+}) {
+  for (final (what, name) in [
+    ('flavor', flavor),
+    if (environment != null) ('environment', environment),
+  ]) {
+    if (!isValidFlavor(name)) {
+      c.error(
+        '"$name" is not a valid $what name.',
+        fix: what == 'flavor'
+            ? 'Use the name you build with (--flavor): letters, digits, "_" or "-".'
+            : 'Use a name such as uat or prod: letters, digits, "_" or "-".',
+      );
+      return c.exitCode;
+    }
   }
   final defines = project.secureDefines;
+  final templateFile = defines is Map ? defines['file'] : defines;
+  if (file == null &&
+      templateFile is String &&
+      envTemplateKeys(templateFile).isNotEmpty) {
+    return _useTemplate(project, c, templateFile, flavor, environment ?? '');
+  }
   if (defines == null && file == null) {
     c.error(
       'Secure env is not set up in pubspec.yaml.',
@@ -959,20 +994,79 @@ int useCommand(EnvProject project, Console c, String flavor, {String? file}) {
     editor
       ..update([...path, 'file'], target)
       ..update([...path, 'flavor'], flavor);
+    if (environment != null) {
+      editor.update([...path, 'environment'], environment);
+    }
   } else {
-    _setPath(editor, path, {'file': target, 'flavor': flavor});
+    _setPath(editor, path, {
+      'file': target,
+      'flavor': flavor,
+      'environment': ?environment,
+    });
   }
   if (editor.toString() != project.pubspecText) {
     project.pubspecFile.writeAsStringSync(editor.toString());
   }
   c
-    ..ok('secure_env now uses $target, locked to flavor "$flavor".')
+    ..ok(
+      'secure_env now uses $target, locked to flavor "$flavor"'
+      '${environment == null ? '' : ' and environment "$environment"'}.',
+    )
     ..line()
     ..line('Build with --flavor $flavor, e.g.:')
     ..line('  flutter build apk --flavor $flavor')
     ..line(
       'Built as any other flavor, the app refuses to open this config '
       '(EnvMisconfiguredException).',
+    );
+  return c.exitCode;
+}
+
+/// `env use` for a `{flavor}` / `{environment}` file: writes only the selection.
+int _useTemplate(
+  EnvProject project,
+  Console c,
+  String template,
+  String flavor,
+  String environment,
+) {
+  if (envTemplateKeys(template).contains('environment') &&
+      environment.isEmpty) {
+    c.error(
+      'secure_env "file" ($template) uses {environment}.',
+      fix:
+          'Pass it: `dart run device_safety_info:env use $flavor --environment <env>`.',
+    );
+    return c.exitCode;
+  }
+  final selection = (flavor: flavor, environment: environment);
+  final target = fillEnvTemplate(template, selection);
+  if (!File('${project.root.path}/$target').existsSync()) {
+    c.error(
+      '$target does not exist.',
+      fix:
+          'Create it with the values for $flavor'
+          '${environment.isEmpty ? '' : ' ($environment)'}.',
+    );
+    return c.exitCode;
+  }
+  writeEnvSelection(envSelectionUri(project.rootUri), selection);
+  final lock = environment.isEmpty
+      ? 'flavor "$flavor"'
+      : 'flavor "$flavor" and environment "$environment"';
+  c
+    ..ok('Selected $target, locked to $lock. pubspec.yaml is unchanged.')
+    ..line()
+    ..line('Build with --flavor $flavor, e.g.:')
+    ..line('  flutter build apk --flavor $flavor')
+    ..line(
+      environment.isEmpty
+          ? 'Built as any other flavor, the app refuses to open this config.'
+          : "Pass the environment at startup: AppEnv.init(environment: '$environment').",
+    )
+    ..line(
+      'The choice is kept in .dart_tool/ (not committed); run `env use` again after '
+      '`flutter clean`.',
     );
   return c.exitCode;
 }

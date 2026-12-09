@@ -94,6 +94,10 @@ final class SecureEnv with EnvValueReader implements EnvReader, SecretReader {
   /// flavor, ignoring case: [flavor] (default: the Flutter flavor, `appFlavor`). Otherwise it throws
   /// [EnvMisconfiguredException], so one flavor's secrets never run in another flavor's app.
   ///
+  /// A build locked to an environment (`secure_env: environment: prod`) refuses an app that
+  /// passes another [environment] (e.g. uat), so prod builds can't run with uat secrets. An
+  /// app that passes none is not checked, unless the build set `require_environment: true`.
+  ///
   /// While open, the fast guard checks are repeated every [guardInterval] (`null` turns this
   /// off); when one fires, the key is wiped and reads throw [EnvGuardRefusedException] until
   /// the app opens the config again. Refusals and integrity failures are also reported on
@@ -108,6 +112,7 @@ final class SecureEnv with EnvValueReader implements EnvReader, SecretReader {
     Duration? guardInterval = const Duration(seconds: 30),
     EnvBiometricPrompt? biometricPrompt,
     String? flavor,
+    String? environment,
     @visibleForTesting SecureEnvNative? native,
   }) async {
     final backend = native ?? const SecureEnvFfi();
@@ -164,6 +169,7 @@ final class SecureEnv with EnvValueReader implements EnvReader, SecretReader {
     _check(result.code, result.fired);
 
     _checkFlavor(backend, flavor ?? appFlavor);
+    _checkEnvironment(backend, environment);
     final (public, secret, biometric) = _manifest(backend, '\u0000keys');
     return SecureEnv._(
       backend,
@@ -201,6 +207,46 @@ final class SecureEnv with EnvValueReader implements EnvReader, SecretReader {
                 'for the flavor you build.'
           : 'Run `dart run device_safety_info:env use $current`, then build again with '
                 '--flavor $current.',
+    );
+  }
+
+  /// Refuses a bundle sealed for another environment (`secure_env: environment:`). Entry names
+  /// match `envEnvironmentName` / `envEnvironmentRequiredName` in build/secure_bundle.dart.
+  static void _checkEnvironment(SecureEnvNative backend, String? running) {
+    final sealed = backend.get('\u0000environment');
+    if (sealed.code == EnvNativeCode.notFound) return;
+    _check(sealed.code, sealed.fired);
+    final built = utf8.decode(sealed.value!);
+    final current = running ?? '';
+    if (current.isEmpty) {
+      final required = backend.get('\u0000envreq');
+      if (required.code == EnvNativeCode.notFound) {
+        if (kDebugMode) {
+          debugPrint(
+            'device_safety_info: secure config is for environment "$built"; pass '
+            'environment: to AppEnv.init / SecureEnv.open to check it.',
+          );
+        }
+        return;
+      }
+      _check(required.code, required.fired);
+      backend.close();
+      throw EnvMisconfiguredException(
+        'This secure config is for environment "$built", and the app must say which '
+        'environment it runs as.',
+        hint:
+            "Pass environment: (e.g. AppEnv.init(environment: 'prod')) to AppEnv.init or "
+            'SecureEnv.open.',
+      );
+    }
+    if (built.toLowerCase() == current.toLowerCase()) return;
+    backend.close();
+    throw EnvMisconfiguredException(
+      'This secure config was built for environment "$built", but the app runs as '
+      '"$current".',
+      hint:
+          'Run `dart run device_safety_info:env use <flavor> --environment $current` (or set '
+          'environment: $current), then build again.',
     );
   }
 

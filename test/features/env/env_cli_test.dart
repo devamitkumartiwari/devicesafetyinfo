@@ -94,7 +94,7 @@ name: my_app
 dependencies:
   flutter:
     sdk: flutter
-  device_safety_info: ^2.3.0
+  device_safety_info: ^2.3.1
 flutter:
   uses-material-design: true
 ''';
@@ -217,7 +217,7 @@ flutter:
 
       (code, out) = await run(['use', 'client A']);
       expect(code, 1);
-      expect(out, contains('is not a flavor name'));
+      expect(out, contains('is not a valid flavor name'));
       (code, out) = await run(['use']);
       expect(code, 64);
     });
@@ -234,6 +234,80 @@ flutter:
       final (code, out) = await run(['use', 'clientB']);
       expect(code, 0, reason: out);
       expect(secureEnv(), {'file': 'config.clientB.env', 'flavor': 'clientB'});
+    });
+
+    test('template file: env use writes the selection, not pubspec', () async {
+      write(
+        'pubspec.yaml',
+        '$pubspec'
+            'hooks:\n  user_defines:\n    device_safety_info:\n'
+            '      secure_env:\n        file: secure/{flavor}.{environment}.env\n',
+      );
+      write('secure/casmex.uat.env', 'A=1\n');
+      write('secure/casmex.prod.env', 'A=2\n');
+      final before = read('pubspec.yaml');
+
+      var (code, out) = await run(['use', 'casmex']);
+      expect(code, 1);
+      expect(out, contains('--environment'));
+
+      (code, out) = await run(['use', 'casmex', '--environment', 'uat']);
+      expect(code, 0, reason: out);
+      expect(out, contains('pubspec.yaml is unchanged'));
+      expect(read('pubspec.yaml'), before);
+      final selection = read(
+        '.dart_tool/device_safety_info/secure_env_selection.yaml',
+      );
+      expect(selection, contains('flavor: casmex'));
+      expect(selection, contains('environment: uat'));
+
+      (code, out) = await run(['use', 'casmex', '--environment', 'prod']);
+      expect(code, 0, reason: out);
+      expect(
+        read('.dart_tool/device_safety_info/secure_env_selection.yaml'),
+        contains('environment: prod'),
+      );
+      expect(read('pubspec.yaml'), before);
+
+      (code, out) = await run([
+        'use',
+        'hamdanexchange',
+        '--environment',
+        'uat',
+      ]);
+      expect(code, 1);
+      expect(out, contains('secure/hamdanexchange.uat.env does not exist'));
+
+      final (_, doctor) = await run(['doctor']);
+      expect(doctor, contains('chosen with `env use`'));
+      expect(doctor, contains('Locked to environment "prod"'));
+    });
+
+    test('classic file: --environment is written to pubspec', () async {
+      write('pubspec.yaml', pubspec);
+      write('secure/a.env', 'A=1\n');
+      final (code, out) = await run([
+        'use',
+        'clientA',
+        '--file',
+        'secure/a.env',
+        '--environment',
+        'prod',
+      ]);
+      expect(code, 0, reason: out);
+      expect(secureEnv(), {
+        'file': 'secure/a.env',
+        'flavor': 'clientA',
+        'environment': 'prod',
+      });
+      final (badCode, bad) = await run([
+        'use',
+        'clientA',
+        '--environment',
+        'p rod',
+      ]);
+      expect(badCode, 1);
+      expect(bad, contains('not a valid environment name'));
     });
 
     test('flavorFileName swaps the flavor part', () {

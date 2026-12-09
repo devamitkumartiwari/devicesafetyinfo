@@ -485,7 +485,9 @@ hooks:
       secure_env:
         file: secrets/app.env            # don't also list it under flutter: assets
         schema: env.schema.yaml
-        flavor: clientA                  # only opens when the app runs as this flavor
+        flavor: clientA                  # optional: only opens when the app runs as this flavor
+        environment: prod                # optional: refuses an app that says it runs as another
+        require_environment: false       # optional: true = the app must say its environment
         guard: standard                  # none | standard | strict (a minimum)
         bind_app_id: com.example.app     # only this application id can decrypt (or {android, ios})
         bind_signer:                     # only your signing identity can decrypt
@@ -511,6 +513,33 @@ flutter build apk --flavor clientB
 
 `env use` swaps the flavor part of the file name (`--file` to pick another file). The check
 runs in Dart at startup; the native `DsiEnv` readers don't repeat it.
+
+**Environments (optional).** `environment: prod` seals the environment too. The app says which
+environment it runs as, and a different one is refused, so a prod build can't run with uat
+secrets:
+
+```dart
+await AppEnv.init(environment: AppConfigs.env.name); // e.g. 'uat' or 'prod'
+```
+
+An app that doesn't pass `environment:` is not checked, unless `require_environment: true`.
+
+**No pubspec edits (optional).** Put `{flavor}` and/or `{environment}` in `file:`. `env use`
+then only records the choice in `.dart_tool/device_safety_info/` (never committed), and the
+build fills the name and locks both:
+
+```yaml
+secure_env:
+  file: secure/{flavor}.{environment}.env
+```
+
+```sh
+dart run device_safety_info:env use casmex --environment prod   # secure/casmex.prod.env
+flutter build apk --flavor casmex
+```
+
+With no choice recorded (a fresh clone, or after `flutter clean`), the build fails and says
+which `env use` command to run.
 
 What the build does:
 

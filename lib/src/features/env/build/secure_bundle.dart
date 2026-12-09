@@ -12,7 +12,8 @@
 //   entry   = ChaCha20-Poly1305 (RFC 8439, 96-bit random nonce) of utf8(value)
 // Key names never appear: only their tags. The manifest entry (name "\0keys") lists every
 // key with its flags, so the runtime can enumerate keys and check that the key is right.
-// An optional "\0flavor" entry names the flavor the bundle was built for.
+// Optional "\0flavor" / "\0environment" entries name the flavor and environment the bundle was
+// built for; "\0envreq" makes the app's environment mandatory.
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -40,6 +41,13 @@ const String envManifestName = '\u0000keys';
 /// The entry holding the Flutter flavor the bundle was built for (`secure_env: flavor:`).
 /// Only present when a flavor was set; the app refuses to open the bundle under another one.
 const String envFlavorName = '\u0000flavor';
+
+/// The entry holding the environment the bundle was built for (`secure_env: environment:`).
+const String envEnvironmentName = '\u0000environment';
+
+/// Present (value "1") when the app must say which environment it runs as
+/// (`secure_env: require_environment: true`).
+const String envEnvironmentRequiredName = '\u0000envreq';
 
 final Uint8List _domain = ascii.encode('dsi.env.v1');
 final Uint8List _namePrefix = Uint8List.fromList([...ascii.encode('name'), 0]);
@@ -464,7 +472,7 @@ final class SecureBundleBuilder {
   /// With [serverKek] (32 bytes) the bundle can only be opened with a server part that the
   /// app's server releases (remote tier). [refreshPublicKey] (Ed25519, 32 bytes) enables
   /// signed refresh bundles. A non-empty [flavor] is sealed too: the app checks it against the
-  /// flavor it runs as.
+  /// flavor it runs as; likewise [environment] ([requireEnvironment]: the app must name it).
   SecureBundle seal(
     Map<String, String> values, {
     Set<String> secretKeys = const {},
@@ -477,6 +485,8 @@ final class SecureBundleBuilder {
     Uint8List? codeHash,
     Uint8List? signer,
     String flavor = '',
+    String environment = '',
+    bool requireEnvironment = false,
   }) {
     if (signer != null && (signer.isEmpty || signer.length > 64)) {
       throw ArgumentError.value(
@@ -581,6 +591,10 @@ final class SecureBundleBuilder {
     final entries = <SealedEntry>[
       sealOne(envManifestName, manifest, envFlagManifest),
       if (flavor.isNotEmpty) sealOne(envFlavorName, flavor, envFlagManifest),
+      if (environment.isNotEmpty)
+        sealOne(envEnvironmentName, environment, envFlagManifest),
+      if (environment.isNotEmpty && requireEnvironment)
+        sealOne(envEnvironmentRequiredName, '1', envFlagManifest),
       for (final MapEntry(:key, :value) in values.entries)
         sealOne(key, value, flagsOf(key)),
       // Decoys look like entries but have random tags and content.

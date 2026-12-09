@@ -388,6 +388,77 @@ void main() {
       );
     });
 
+    test('environment lock: opt-in, checked when the app names it', () async {
+      final bundle = SecureBundleBuilder().seal({
+        'A': '1',
+      }, environment: 'prod');
+      expect(bundle.read(envEnvironmentName), 'prod');
+      expect(bundle.read(envEnvironmentRequiredName), isNull);
+      await SecureEnv.open(native: BundleNative(bundle), environment: 'prod');
+      await SecureEnv.open(native: BundleNative(bundle), environment: 'PROD');
+      // Not named: opens (require_environment is off).
+      await SecureEnv.open(native: BundleNative(bundle));
+      final uat = BundleNative(bundle);
+      await expectLater(
+        SecureEnv.open(native: uat, environment: 'uat'),
+        throwsA(
+          isA<EnvMisconfiguredException>()
+              .having((e) => e.message, 'message', contains('"prod"'))
+              .having((e) => e.message, 'message', contains('"uat"'))
+              .having((e) => e.hint, 'hint', contains('--environment uat')),
+        ),
+      );
+      expect(uat.info() & EnvNativeInfo.open, 0);
+    });
+
+    test('require_environment: the app must name its environment', () async {
+      final bundle = SecureBundleBuilder().seal(
+        {'A': '1'},
+        environment: 'prod',
+        requireEnvironment: true,
+      );
+      await SecureEnv.open(native: BundleNative(bundle), environment: 'prod');
+      await expectLater(
+        SecureEnv.open(native: BundleNative(bundle)),
+        throwsA(
+          isA<EnvMisconfiguredException>().having(
+            (e) => e.hint,
+            'hint',
+            contains('environment:'),
+          ),
+        ),
+      );
+    });
+
+    test('flavor and environment locks together', () async {
+      final bundle = SecureBundleBuilder().seal(
+        {'A': '1'},
+        flavor: 'casmex',
+        environment: 'uat',
+      );
+      await SecureEnv.open(
+        native: BundleNative(bundle),
+        flavor: 'casmex',
+        environment: 'uat',
+      );
+      await expectLater(
+        SecureEnv.open(
+          native: BundleNative(bundle),
+          flavor: 'casmex',
+          environment: 'prod',
+        ),
+        throwsA(isA<EnvMisconfiguredException>()),
+      );
+      await expectLater(
+        SecureEnv.open(
+          native: BundleNative(bundle),
+          flavor: 'hamdanexchange',
+          environment: 'uat',
+        ),
+        throwsA(isA<EnvMisconfiguredException>()),
+      );
+    });
+
     test('builds without a flavor lock open under any flavor', () async {
       final bundle = seal();
       expect(bundle.read(envFlavorName), isNull);
@@ -605,6 +676,108 @@ void main() {
         );
       }
       expect(isValidFlavor('client_b-2'), isTrue);
+    });
+
+    test('settings: environment and require_environment', () {
+      final s = SecureEnvSettings.fromDefines(
+        {'environment': 'prod', 'require_environment': true},
+        base(),
+        'ios',
+      );
+      expect(s.environment, 'prod');
+      expect(s.requireEnvironment, isTrue);
+      expect(s.selectionFile, isNull);
+      expect(
+        () => SecureEnvSettings.fromDefines(
+          {'require_environment': true},
+          base(),
+          'ios',
+        ),
+        throwsA(isA<EnvMisconfiguredException>()),
+      );
+      expect(
+        () => SecureEnvSettings.fromDefines(
+          {'environment': 'p rod'},
+          base(),
+          'ios',
+        ),
+        throwsA(isA<EnvMisconfiguredException>()),
+      );
+    });
+
+    test(
+      'settings: {flavor}/{environment} filled from the env use selection',
+      () {
+        const defines = {'file': 'secure/{flavor}.{environment}.env'};
+        // No selection yet: the build explains how to make one.
+        expect(
+          () => SecureEnvSettings.fromDefines(defines, base(), 'android'),
+          throwsA(
+            isA<EnvMisconfiguredException>().having(
+              (e) => e.hint,
+              'hint',
+              contains('env use <flavor> --environment <environment>'),
+            ),
+          ),
+        );
+        final selection = envSelectionUri(base());
+        writeEnvSelection(selection, (flavor: 'casmex', environment: 'uat'));
+        final s = SecureEnvSettings.fromDefines(defines, base(), 'android');
+        expect(s.file.path, endsWith('/secure/casmex.uat.env'));
+        expect(s.flavor, 'casmex');
+        expect(s.environment, 'uat');
+        expect(s.selectionFile, selection);
+
+        // A flavor selected without an environment can't fill {environment}.
+        writeEnvSelection(selection, (flavor: 'casmex', environment: ''));
+        expect(
+          () => SecureEnvSettings.fromDefines(defines, base(), 'android'),
+          throwsA(
+            isA<EnvMisconfiguredException>().having(
+              (e) => e.message,
+              'message',
+              contains('no environment is selected'),
+            ),
+          ),
+        );
+        // A pinned flavor must match the selection.
+        writeEnvSelection(selection, (flavor: 'casmex', environment: 'uat'));
+        expect(
+          () => SecureEnvSettings.fromDefines(
+            {...defines, 'flavor': 'hamdanexchange'},
+            base(),
+            'android',
+          ),
+          throwsA(
+            isA<EnvMisconfiguredException>().having(
+              (e) => e.message,
+              'message',
+              contains('does not match'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test('the selection is a build dependency and the bundle is locked', () {
+      write('pubspec.yaml', 'name: app\n');
+      write('secure/casmex.uat.env', 'A=1\n');
+      writeEnvSelection(envSelectionUri(base()), (
+        flavor: 'casmex',
+        environment: 'uat',
+      ));
+      final result = buildSecureEnv(
+        SecureEnvSettings.fromDefines(
+          {'file': 'secure/{flavor}.{environment}.env'},
+          base(),
+          'android',
+        ),
+        random: Random(4),
+      );
+      expect(
+        result.dependencies.map((u) => u.pathSegments.last),
+        containsAll(['casmex.uat.env', 'secure_env_selection.yaml']),
+      );
     });
 
     test('builds C from the env file and records dependencies', () {

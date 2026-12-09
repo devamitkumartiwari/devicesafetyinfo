@@ -18,7 +18,7 @@ never closes or uninstalls your app.
 
 ```yaml
 dependencies:
-  device_safety_info: ^2.3.0
+  device_safety_info: ^2.3.1
 ```
 
 ```dart
@@ -593,7 +593,7 @@ More env features:
 | Feature | How |
 |---|---|
 | Profiles and layers | `config.staging.env` (picked from the Flutter flavor), `overrides`, `mergeWith`; `Env.originOf(key)` says which file a value came from |
-| Flavors (secure) | `flavor: clientA` under `secure_env` locks the build to that flavor: run as any other flavor, the app refuses to open the config. Names ignore case (`sharafexchange` = `sharafExchange`). Switch with `dart run device_safety_info:env use clientB` |
+| Flavors and environments (secure, optional) | `flavor: clientA` and `environment: prod` under `secure_env` lock the build: run as another flavor, or with `AppEnv.init(environment: 'uat')`, the app refuses to open the config. Names ignore case (`sharafexchange` = `sharafExchange`). With `file: secure/{flavor}.{environment}.env`, `env use clientB --environment prod` picks the file without editing pubspec.yaml |
 | Tamper guard | `SecureEnv.open(guard: EnvGuard.strict)` (`none`, `standard`, `strict`). Refuses to decrypt on hooking, debuggers or root; refusals appear on `DeviceSafety.threats` |
 | Biometric keys | `biometric: true` in the schema; `AppEnv.secret` asks for Face ID or a fingerprint first |
 | Server key (L3) | `AppEnv.init(remote: RemoteKeyConfig(server: ..., attestor: EnvAttestor.playIntegrity(...)))` |
@@ -616,7 +616,7 @@ dart run device_safety_info:env audit build/app/outputs/flutter-apk/app-release.
 dart run device_safety_info:env keys      # server keys (KEK, refresh signing key)
 dart run device_safety_info:env seal --server <url> --out <file>  # CI: build seal, no KEK in CI
 dart run device_safety_info:env rotate    # new KEK and rotation steps
-dart run device_safety_info:env use clientB  # secure env: switch to clientB's file and lock to it
+dart run device_safety_info:env use clientB --environment prod  # pick clientB's prod file, lock to it
 ```
 
 See [Secure configuration](docs/advanced.md#secure-configuration) for the details and the limits.

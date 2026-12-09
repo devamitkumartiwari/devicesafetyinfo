@@ -29,7 +29,8 @@ Commands:
   keys       Make server keys: a key-encryption key and a refresh signing key pair.
   seal       In CI: get this build's server part from your env server (no KEK in CI).
   rotate     Make a new key-encryption key and print the rotation steps.
-  use        Switch secure env to a flavor's file and lock the build to it (use <flavor>).
+  use        Pick a flavor's secure env file and lock the build to it
+             (use <flavor> [--environment <env>]).
 
 Run `dart run device_safety_info:env <command> --help` for a command's options.''';
 
@@ -124,6 +125,12 @@ Future<int> runEnvCli(
       help:
           "The flavor's env file (default: the current file name with the flavor "
           'swapped in, e.g. config.clientB.env).',
+    )
+    ..addOption(
+      'environment',
+      help:
+          'Also lock to this environment (e.g. uat, prod); fills {environment} in the '
+          'secure_env file.',
     )
     ..addFlag('help', abbr: 'h', negatable: false);
 
@@ -265,7 +272,8 @@ Future<int> runEnvCli(
     case 'use':
       if (command.rest.length != 1) {
         sink.writeln(
-          'Usage: dart run device_safety_info:env use <flavor> [--file <path>]',
+          'Usage: dart run device_safety_info:env use <flavor> [--environment <env>] '
+          '[--file <path>]',
         );
         return 64;
       }
@@ -274,6 +282,7 @@ Future<int> runEnvCli(
         c,
         command.rest.single,
         file: command['file'] as String?,
+        environment: command['environment'] as String?,
       );
     case 'scan':
       return scanCommand(

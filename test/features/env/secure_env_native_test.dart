@@ -119,6 +119,24 @@ void main() {
       'open 0 0',
       'getx 7 0 0 ${_hex('clientA')}',
     ]);
+    final b3 = SecureBundleBuilder();
+    final env = _compile(
+      dir,
+      b3.seal(values, environment: 'prod', requireEnvironment: true),
+      b3,
+    );
+    expect(
+      _run(env, [
+        'open',
+        '0',
+        '',
+        'getx',
+        _hex(envEnvironmentName),
+        'getx',
+        _hex(envEnvironmentRequiredName),
+      ]),
+      ['open 0 0', 'getx 4 0 0 ${_hex('prod')}', 'getx 1 0 0 ${_hex('1')}'],
+    );
     final b2 = SecureBundleBuilder();
     final plain = _compile(dir, b2.seal(values), b2);
     expect(_run(plain, ['open', '0', '', 'getx', _hex(envFlavorName)]), [

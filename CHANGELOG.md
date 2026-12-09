@@ -1,3 +1,14 @@
+## 2.3.1
+
+All optional; existing setups work unchanged.
+
+* **Env environment lock:** `environment: prod` under `secure_env`. The app passes
+  `AppEnv.init(environment: ...)`; a different environment (e.g. uat) is refused.
+  `require_environment: true` also refuses an app that doesn't pass one.
+* **No pubspec edits:** use `file: secure/{flavor}.{environment}.env`. `env use casmex
+  --environment prod` then records the choice in `.dart_tool/` (not committed).
+* **CLI:** `env use` gets `--environment`; `env doctor` shows the selection and locks.
+
 ## 2.3.0
 
 * **Env flavor lock:** add `flavor: clientA` under `secure_env`. The app then refuses to open
